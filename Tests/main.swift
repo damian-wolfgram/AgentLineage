@@ -304,3 +304,44 @@ do {
       && limits.first { $0.window == "Weekly" }?.left == 20)
   print("PASS · Claude scoped model quota and overall weekly limit are distinct")
 }
+
+do {
+  let sample = """
+    {"type":"assistant","usage_report":{"session":{"total_cost_usd":0,"total_api_duration_ms":0,"model_usage":{}},"rate_limits":{"limits":[{"percent":20,"resets_at":"2027-01-01T00:00:00Z"}]}}}
+    {"type":"result","subtype":"success","is_error":false,"num_turns":0,"total_cost_usd":0,"duration_api_ms":0,"modelUsage":{},"usage":{"input_tokens":0,"output_tokens":0,"cache_creation_input_tokens":0,"cache_read_input_tokens":0}}
+    """
+  precondition(ClaudeRefresh.validate(Data(sample.utf8)) == .verified)
+  for key in [
+    "input_tokens", "output_tokens", "cache_creation_input_tokens", "cache_read_input_tokens",
+    "num_turns", "duration_api_ms", "total_cost_usd", "total_api_duration_ms",
+  ] {
+    let changed = sample.replacingOccurrences(of: "\"" + key + "\":0", with: "\"" + key + "\":1")
+    precondition(ClaudeRefresh.validate(Data(changed.utf8)) == .unsafe)
+  }
+  precondition(
+    ClaudeRefresh.validate(
+      Data(sample.replacingOccurrences(of: "modelUsage", with: "missing").utf8)) == .unsafe)
+  precondition(
+    ClaudeRefresh.validate(
+      Data(sample.replacingOccurrences(of: "usage_report", with: "missing").utf8)) == .unavailable)
+  var c = ClaudeSchedule()
+  c.record(.verified, now: 5000)
+  precondition(!c.due(now: 5119, opened: true) && c.due(now: 5120, opened: true))
+  precondition(!c.due(now: 5299, opened: false) && c.due(now: 5300, opened: false))
+  c.record(.unavailable, now: 5300)
+  precondition(!c.due(now: 5500, opened: true) && c.due(now: 5600, opened: false))
+  c.record(.unavailable, now: 5600)
+  precondition(!c.due(now: 6199, opened: true) && c.due(now: 6200, opened: false))
+  c.record(.unsafe, now: 6200)
+  let restored = try JSONDecoder().decode(ClaudeSchedule.self, from: JSONEncoder().encode(c))
+  precondition(!restored.due(now: 100000, opened: true))
+  var job = Run(
+    pid: 123, birth: 1, start: 1, label: ClaudeRefresh.prefix + UUID().uuidString, path: "",
+    tracked: true)
+  precondition(!ClaudeRefresh.visible(job))
+  job.label = "Review"
+  precondition(ClaudeRefresh.visible(job))
+  print(
+    "PASS · zero-token gate, missing usage, 5-minute schedule, stale tab refresh, backoff, safety stop, job filtering"
+  )
+}

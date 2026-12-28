@@ -47,13 +47,21 @@ extension Feed {
   }
   func refreshUsage(force: Bool = false) {
     let clock = Date().timeIntervalSince1970
-    guard !reading && (force || clock - lastRead > 60 || clock < lastRead) else { return }
+    guard !reading else { return }
+    let check = autoClaude && ownsClaude && checks.due(now: clock, opened: pendingOpen)
+    pendingOpen = false
+    guard check || force || clock - lastRead > 60 || clock < lastRead else { return }
     lastRead = clock
     reading = true
     let id = pair?.local.id ?? "local"
     DispatchQueue.global(qos: .utility).async {
+      let outcome = check ? ClaudeRefresh.run() : nil
       let report = self.reader.read(id, force: force)
       DispatchQueue.main.async {
+        if let outcome {
+          self.checks.record(outcome, now: clock)
+          self.checks.save()
+        }
         self.localUsage = report
         self.reading = false
         self.lastWrite = 0
@@ -100,17 +108,17 @@ struct UsagePanel: View {
           if feed.pair != nil { DevicePicker(feed: feed, machine: $machine) }
         }
         ForEach(Provider.allCases, id: \.rawValue) { p in
-          UsageCard(provider: p, report: report, time: time)
+          UsageCard(provider: p, report: report, time: time, status: feed.claudeStatus)
         }
         Text(
           "Today starts at local midnight. Counts cover visible session logs, including cached tokens. Quotas reflect provider limits across devices."
         ).font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
       }.padding(.horizontal, 16).padding(.vertical, 8)
-    }
+    }.onAppear { feed.requestClaude() }
   }
 }
 struct UsageCard: View {
-  let provider: Provider, report: UsageReport, time: Double
+  let provider: Provider, report: UsageReport, time: Double, status: String
   var tint: Color { provider == .claude ? .brown : provider == .codex ? accent : .purple }
   var body: some View {
     let limits = report.budgets.filter { $0.provider == provider }
@@ -153,7 +161,7 @@ struct UsageCard: View {
         }
       }
       if provider == .claude {
-        Text("Refresh in Claude Code with /usage.").font(.caption).foregroundStyle(.secondary)
+        Text(status).font(.caption).foregroundStyle(.secondary)
       }
       Divider()
       HStack {

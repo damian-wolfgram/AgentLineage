@@ -20,6 +20,8 @@
 
 ## Usage tracking
 
+**Local v0.4.1 preview** · [Automatic Claude quota refresh](docs/usage.md#automatic-claude-refresh-in-v041) is available in this source build. The published v0.4.0 download still uses manual Claude refresh.
+
 Open **Usage** to see the most recent provider readings. On paired Macs, **All Macs** combines local activity and shows a shared quota once when the account and window match.
 
 | Provider | Today | Remaining quota |

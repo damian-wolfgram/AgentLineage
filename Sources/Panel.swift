@@ -19,6 +19,48 @@ final class Feed: ObservableObject {
     }
   }
   let reader = UsageReader()
+  var askedAt = 0.0
+  var usageVisible = false
+  var pendingOpen = false
+  @Published var checks = ClaudeSchedule.saved
+  @Published var autoClaude = UserDefaults.standard.bool(forKey: "autoClaude") {
+    didSet {
+      UserDefaults.standard.set(autoClaude, forKey: "autoClaude")
+      if autoClaude { requestClaude() }
+    }
+  }
+  var ownsClaude: Bool {
+    guard let pair, !pair.peers.isEmpty else { return true }
+    return pair.peers.contains { $0.alias != nil }
+  }
+  func requestClaude(force: Bool = false) {
+    if autoClaude {
+      if ownsClaude {
+        pendingOpen = true
+      } else {
+        askedAt = Date().timeIntervalSince1970
+        lastWrite = 0
+        refresh()
+      }
+    }
+    if force || pendingOpen { refreshUsage(force: force) }
+  }
+  var claudeStatus: String {
+    if !autoClaude { return "Manual · Run /usage in Claude Code to refresh." }
+    if !ownsClaude {
+      return paused || remote.allSatisfy { $0.health == nil }
+        ? "Waiting for paired Mac" : "Auto · Shared by paired Mac"
+    }
+    switch checks.outcome {
+    case .unsupported: return "Paused · Requires tested Claude Code 2.1.358 and launcher"
+    case .unsafe: return "Stopped · Could not verify zero usage"
+    case .unavailable:
+      return "Unavailable · Retrying after "
+        + Date(timeIntervalSince1970: checks.retryAfter).formatted(date: .omitted, time: .shortened)
+    case .verified: return "Auto · Every 5 min · Last check used 0 tokens"
+    case nil: return "Checking Claude quota…"
+    }
+  }
   @Published var localUsage: UsageReport?
   @Published var reading = false
   var lastRead = 0.0
@@ -66,7 +108,7 @@ final class Feed: ObservableObject {
     guard !busy else { return }
     busy = true
     DispatchQueue.global(qos: .utility).async {
-      let data = Result { try scan() }
+      let data = Result { try scan().filter(ClaudeRefresh.visible) }
       let titles = self.index.read()
       DispatchQueue.main.async {
         self.busy = false
@@ -316,7 +358,7 @@ struct Panel: View {
         Spacer()
         Button {
           feed.refresh()
-          if page == .usage { feed.refreshUsage(force: true) }
+          if page == .usage { feed.requestClaude(force: true) }
         } label: {
           Image(systemName: "arrow.clockwise")
         }.help("Refresh")
@@ -324,7 +366,8 @@ struct Panel: View {
       Pages(page: $page)
       Divider()
       if page == .usage {
-        UsagePanel(feed: feed, machine: $machine)
+        UsagePanel(feed: feed, machine: $machine).onAppear { feed.usageVisible = true }.onDisappear
+        { feed.usageVisible = false }
       } else if page == .macs {
         if feed.pair != nil {
           FleetView(feed: feed, machine: $machine)
@@ -354,6 +397,9 @@ struct Panel: View {
             Divider()
             AlertView(feed: feed)
             QuotaControls(feed: feed)
+            Toggle("Automatically refresh Claude quota", isOn: $feed.autoClaude)
+            Text(feed.claudeStatus).font(.caption).foregroundStyle(.secondary).fixedSize(
+              horizontal: false, vertical: true)
             Divider()
             Text("Claude subagents").font(.headline)
             Text(

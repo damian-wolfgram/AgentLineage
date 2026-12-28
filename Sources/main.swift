@@ -63,6 +63,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
     }
     guard let button = item.button else { return }
     feed.refresh()
+    if feed.usageVisible { feed.requestClaude() }
     NSApp.activate()
     pop.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)
     pop.contentViewController?.view.window?.makeKey()
@@ -101,6 +102,14 @@ if CommandLine.arguments.contains("--fleet") {
   }
   exit(0)
 }
+if CommandLine.arguments.contains("--claude-refresh-status") {
+  let c = ClaudeSchedule.saved
+  print(
+    "enabled", UserDefaults.standard.bool(forKey: "autoClaude"), "outcome",
+    c.outcome?.rawValue ?? "none", "verified", c.verified, "attempt", c.lastAttempt,
+    "last verified", c.lastVerified, "retry", c.retryAfter)
+  exit(0)
+}
 if CommandLine.arguments.contains("--usage") {
   guard let pair = Pairing.load() else { exit(1) }
   let now = Date()
@@ -123,7 +132,7 @@ if CommandLine.arguments.contains("--health") {
 }
 if CommandLine.arguments.contains("--status") {
   let titles = names()
-  let rows = try scan()
+  let rows = try scan().filter(ClaudeRefresh.visible)
   print("Live", rows.filter(\.live).count, "History", rows.filter { !$0.live }.count)
   for r in rows.sorted(by: { $0.live && !$1.live }).prefix(25) {
     print(r.pid, r.engine.rawValue, r.status, r.label, groupName(r.group, titles), r.evidence)

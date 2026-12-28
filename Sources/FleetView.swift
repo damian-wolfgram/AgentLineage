@@ -37,13 +37,21 @@ extension Feed {
       paused = !active
       if active && (time - lastWrite >= 2 || time < lastWrite) {
         do {
-          try Snapshot(pair.local, health, localRows, at: time, usage: localUsage).save(pair.local)
+          var snapshot = Snapshot(pair.local, health, localRows, at: time, usage: localUsage)
+          if !ownsClaude && autoClaude { snapshot.claudeRequest = askedAt }
+          try snapshot.save(pair.local)
           lastWrite = time
           syncError = ""
         } catch { syncError = "Couldn’t save this Mac’s snapshot." }
       }
       remote = pair.peers.map { d in
         let s = active ? Snapshot.read(d) : nil
+        if ownsClaude, autoClaude, let t = s?.claudeRequest, s?.fresh(time) == true,
+          (0...30).contains(time - t), t > askedAt
+        {
+          askedAt = t
+          pendingOpen = true
+        }
         return Machine(
           device: d, health: s?.fresh(time) == true ? s?.health : nil, time: s?.time,
           jobs: s?.rows(d, at: time) ?? [], usage: s?.usage)

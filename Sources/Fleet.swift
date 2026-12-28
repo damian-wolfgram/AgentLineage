@@ -86,6 +86,7 @@ struct SharedJob: Codable {
   }
 }
 struct Snapshot: Codable {
+  var claudeRequest: Double?
   var usage: UsageReport?
   let version: Int, source: String, time: Double, cpu: Int?, pressure: String, samples: [Int],
     jobs: [SharedJob]
