@@ -4,15 +4,19 @@
 
 **Track Claude Code, Codex and Antigravity from the macOS menu bar.** See which conversation started each job, how much quota remains and when it resets. Use one Mac or pair several over Tailscale.
 
-[Download v0.4.1 for Apple silicon](https://github.com/damian-wolfgram/AgentLineage/releases/download/v0.4.1/AgentLineage-0.4.1-macOS-arm64.zip) · [Install](#install) · [Build from source](#build-from-source) · [Release notes](https://github.com/damian-wolfgram/AgentLineage/releases/tag/v0.4.1)
+[Download v0.4.2 for Apple silicon](https://github.com/damian-wolfgram/AgentLineage/releases/download/v0.4.2/AgentLineage-0.4.2-macOS-arm64.zip) · [Install](#install) · [Build from source](#build-from-source) · [Release notes](https://github.com/damian-wolfgram/AgentLineage/releases/tag/v0.4.2)
 
-## Automatic Claude quota refresh
+## Automatic Claude Code compatibility checks
 
-**v0.4.2 source preview** · AgentLineage can check Claude’s remaining quota about every five minutes. Opening **Usage** can request an earlier check after two minutes. On two paired Macs, one Mac checks and shares the result over Tailscale.
+When Claude Code updates, AgentLineage checks whether the new version supports the built-in `/usage` command. Compatible updates can continue refreshing quota without waiting for another AgentLineage release.
 
-Automatic checks are opt-in. The v0.4.1 download requires Claude Code 2.1.358. The v0.4.2 source checks compatibility automatically when Claude Code changes. [Install the launcher](#set-up-the-launcher), then turn on **Settings → Automatically refresh Claude quota**. Expand **Claude Code compatibility** on the checking Mac to see results by version.
+1. [Install the launcher](#set-up-the-launcher) and turn on **Settings → Automatically refresh Claude quota**. The switch starts off. If you already enabled it, leave it on.
+2. Open **Usage** to see the current version and result. Checks run about every five minutes. Opening Usage can request an earlier check after two minutes.
+3. Expand **Settings → Claude Code compatibility** for results by version. On paired Macs, the Mac that initiates SSH checks Claude and shares the reading.
 
-Live checks with Claude Code 2.1.355 and 2.1.358 reported zero model turns, zero tokens and $0 cost. A new version’s accounting can only be verified after its first check. [Set up refresh and verify the result](docs/usage.md#automatic-claude-refresh).
+If Claude reports model activity or omits required accounting, AgentLineage pauses automatic checks for that version. Temporary failures retry with increasing delays. Live tests with Claude Code 2.1.355 and 2.1.358 reported zero turns, zero tokens and $0 cost. Accounting is available only after a check finishes, so the first check on a future version carries some risk.
+
+[Setup and troubleshooting](docs/usage.md#automatic-claude-refresh) · [What happens after an update](docs/usage.md#when-claude-code-updates)
 
 ## Four tabs
 
@@ -21,8 +25,8 @@ Live checks with Claude Code 2.1.355 and 2.1.358 reported zero model turns, zero
 | [![Live jobs grouped by parent conversation](docs/agents.png)](docs/agents.png) | [![Per-Mac CPU charts, memory pressure and sync age](docs/macs.png)](docs/macs.png) |
 | [Set up providers](docs/setup.md) and filter live jobs or history by project, provider and conversation. | [Pair Macs](docs/fleet.md) and check each machine’s load and connection. |
 | **Usage** | **Settings** |
-| [![Claude refresh status, remaining quota, reset countdowns and activity](docs/usage.png)](docs/usage.png) | [![Automatic Claude quota refresh enabled alongside notification controls](docs/settings.png)](docs/settings.png) |
-| [Set up usage tracking](docs/usage.md) and see today’s counts alongside provider limits. | [Configure notifications](docs/usage.md#alerts) on each Mac where you want banners. |
+| [![Claude refresh status, remaining quota, reset countdowns and activity](docs/usage.png)](docs/usage.png) | [![Claude Code compatibility history with two verified versions](docs/settings.png)](docs/settings.png) |
+| [Set up usage tracking](docs/usage.md) and see today’s counts alongside provider limits. | [Review compatibility](docs/usage.md#when-claude-code-updates) and [configure notifications](docs/usage.md#alerts). |
 
 *Screenshots use sample data. Select an image to view it at full size.*
 
@@ -73,18 +77,18 @@ Requires macOS 14 or later. Choose the download or source build, then set up the
 
 ### Apple silicon download
 
-1. Download the [Mac ZIP](https://github.com/damian-wolfgram/AgentLineage/releases/download/v0.4.1/AgentLineage-0.4.1-macOS-arm64.zip) and expand it in Finder.
+1. Download the [Mac ZIP](https://github.com/damian-wolfgram/AgentLineage/releases/download/v0.4.2/AgentLineage-0.4.2-macOS-arm64.zip) and expand it in Finder.
 2. Move `AgentLineage.app` to the Applications folder in your home directory (`~/Applications`). Create the folder if needed.
 3. Open the app. Look for the connected dots, job count and system readings in the menu bar.
 
-The app is ad hoc signed and has not been notarized by Apple. If macOS blocks it, build from source below. The [release](https://github.com/damian-wolfgram/AgentLineage/releases/tag/v0.4.1) includes a SHA-256 checksum. Download [SHA256SUMS.txt](https://github.com/damian-wolfgram/AgentLineage/releases/download/v0.4.1/SHA256SUMS.txt) alongside the ZIP and run `shasum -a 256 -c SHA256SUMS.txt` in that folder.
+The app is ad hoc signed and has not been notarized by Apple. If macOS blocks it, build from source below. The [release](https://github.com/damian-wolfgram/AgentLineage/releases/tag/v0.4.2) includes a SHA-256 checksum. Download [SHA256SUMS.txt](https://github.com/damian-wolfgram/AgentLineage/releases/download/v0.4.2/SHA256SUMS.txt) alongside the ZIP and run `shasum -a 256 -c SHA256SUMS.txt` in that folder.
 
 ### Build from source
 
 Use a recent Swift toolchain and the macOS SDK. The build targets the architecture of your Mac. Run these commands from a local folder outside cloud storage.
 
 ```sh
-git clone --branch v0.4.1 --depth 1 https://github.com/damian-wolfgram/AgentLineage.git
+git clone --branch v0.4.2 --depth 1 https://github.com/damian-wolfgram/AgentLineage.git
 cd AgentLineage
 ./test.sh
 ./build.sh

@@ -1,12 +1,26 @@
 # Release notes
 
-## v0.4.2 — Claude Code compatibility checks (unreleased)
+## v0.4.2 — Automatic Claude Code compatibility checks
 
-- Detect a changed Claude Code installation and confirm that it advertises the built-in `/usage` command before refreshing.
-- Recheck reported turns, tokens, API time and cost on every refresh. Pause incompatible versions and retry temporary failures with backoff.
-- See per-version results in Settings on the checking Mac. Paired receivers continue to share its quota readings.
+AgentLineage now checks Claude Code compatibility automatically after an update. Compatible versions can keep refreshing quota without a new AgentLineage release.
 
-[Setup and limits](docs/usage.md#when-claude-code-updates)
+[Download for Apple silicon](https://github.com/damian-wolfgram/AgentLineage/releases/download/v0.4.2/AgentLineage-0.4.2-macOS-arm64.zip) · [Installation](https://github.com/damian-wolfgram/AgentLineage/blob/v0.4.2/README.md#install) · [Four tab screenshots](https://github.com/damian-wolfgram/AgentLineage/blob/v0.4.2/README.md#four-tabs)
+
+### Enable and verify
+
+1. [Set up the launcher](https://github.com/damian-wolfgram/AgentLineage/blob/v0.4.2/README.md#set-up-the-launcher) and enable **Settings → Automatically refresh Claude quota**. Existing settings carry over.
+2. Open **Usage** for the current result. Expand **Settings → Claude Code compatibility** to see results by version.
+3. For paired Macs, enable refresh on both. The Mac that initiates SSH checks Claude and shares its reading over Tailscale.
+
+### What happens after a Claude Code update
+
+Before sending `/usage`, AgentLineage checks the version and built-in commands reported by the same Claude process. Every refresh must report zero model turns, tokens, API time and cost and produce fresh quota data. Incompatible versions pause, and temporary failures retry with increasing delays. Allow macOS notifications to receive pause alerts.
+
+Live tests with Claude Code 2.1.355 and 2.1.358 reported zero tokens and $0 cost. Accounting arrives after the command finishes. AgentLineage cannot guarantee the first check on a future version will be free. [Verification and troubleshooting](https://github.com/damian-wolfgram/AgentLineage/blob/v0.4.2/docs/usage.md#verify-the-result)
+
+### Install or upgrade
+
+Requires macOS 14 or later. Quit the menu app, replace it in `~/Applications` and reopen it. Running jobs continue independently. The Apple silicon ZIP is ad hoc signed and has no Apple notarization. To verify the download, save both release assets in the same directory and run `shasum -a 256 -c SHA256SUMS.txt` there. [Build from source](https://github.com/damian-wolfgram/AgentLineage/blob/v0.4.2/README.md#build-from-source) if macOS blocks the app.
 
 ## v0.4.1 — Automatic Claude quota refresh
 

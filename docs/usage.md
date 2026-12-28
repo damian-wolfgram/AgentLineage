@@ -15,7 +15,7 @@ On paired Macs, choose **Usage → All Macs** for the combined view. The selecto
 
 ## Automatic Claude refresh
 
-Automatic checks start **off**. Starting with v0.4.2, AgentLineage checks each new installation automatically. The v0.4.1 download requires Claude Code 2.1.358. You can always use the [manual check](#check-each-provider).
+Automatic checks start **off**. Once enabled, v0.4.2 checks compatibility automatically after a Claude Code update. Existing users keep their refresh preference. You can always use the [manual check](#check-each-provider).
 
 ### Set up the checking Mac
 
@@ -27,10 +27,12 @@ Automatic checks start **off**. Starting with v0.4.2, AgentLineage checks each n
    ls -l ~/.local/bin/agentlineage
    ```
 
+   AgentLineage looks for `claude` in `~/.local/bin`, `/opt/homebrew/bin` and `/usr/local/bin`, in that order. If you have multiple installations, compare the version shown in Usage with your Terminal result.
+
 3. In the menu app, open **Settings** and turn on **Automatically refresh Claude quota**. On two Macs sharing one subscription, enable this on both. Leave the initiating Mac awake with AgentLineage running.
 4. Open **Usage** and select **All Macs** if paired. Look for the refresh status under Claude. The checking Mac shows the last check’s token status. The receiver shows **Shared by paired Mac**.
 
-<img src="settings.png" width="390" alt="Automatically refresh Claude quota enabled beneath the notification thresholds">
+<img src="settings.png" width="390" alt="Automatic refresh enabled with compatibility results for two Claude Code versions">
 
 ### Timing and sharing
 
@@ -43,6 +45,8 @@ The receiving Mac does not take over when disconnected. Pausing sharing stops th
 On the checking Mac, AgentLineage watches for a replaced executable while automatic refresh is enabled. Before sending `/usage`, it asks that same process for its version and built-in commands. It skips the command if the response is incompatible or the version was previously blocked. Every refresh must pass the accounting checks below.
 
 Expand **Settings → Claude Code compatibility** on the checking Mac to see the latest result for each detected version. A safety stop pauses automatic checks for the affected version. Allow macOS notifications for AgentLineage to receive pause alerts. A different version is checked automatically, even after a pause. Temporary failures retry with increasing delays.
+
+For example, after a successful update, **Usage** shows the current version followed by **Verified · 0 tokens · Every 5 min**. Older versions stay in the compatibility list. Returning to a previously blocked version keeps its automatic checks paused. The receiver only displays shared readings and does not need to verify its own installation.
 
 ### Verify the result
 
