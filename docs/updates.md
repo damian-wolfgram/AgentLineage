@@ -1,0 +1,43 @@
+# Updating AgentLineage
+
+## Set up each Mac
+
+Install the Apple silicon app in `~/Applications/AgentLineage.app` on macOS 14 or later. Versions before 0.5.0 need one manual upgrade. Quit only the menu app, replace the bundle and reopen it. Existing launcher links can stay in place. The launcher runs independently of the monitor.
+
+Open **Settings → Updates**. Fresh installs start with both options off.
+
+- **Automatically check for updates** checks the latest stable GitHub release about every six hours while the app runs. An overdue check runs after wake. Failed scheduled checks retry after 30 minutes.
+- **Automatically install updates** downloads and verifies a newer signed release, then restarts the menu app. Disable this switch to review updates first.
+- **Check for Updates Now** starts a check immediately. When automatic installation is off, select **Install** to apply an available update.
+
+The section shows the running version, last successful check and status. For a read-only status check in Terminal, run the following command.
+
+```sh
+~/Applications/AgentLineage.app/Contents/MacOS/AgentLineage --update-status
+```
+
+## On paired Macs
+
+Each Mac checks GitHub directly. When updates are automatic, the receiving Mac waits 15 minutes from first discovering the release. Paired monitors announce their intent to install for at least 12 seconds and defer to a peer already updating. Simultaneous announcements use the device IDs to decide which goes first. Coordination is best effort while disconnected. A manual installation skips the paired delay. Only an intent timestamp is added to the existing snapshot. No GitHub token or remote installation command is required.
+
+## Verification and recovery
+
+AgentLineage checks a signed manifest with the public key embedded in the app. It requires a newer three-part version and build number, checks archive size and SHA-256 before extraction, then checks the app signature, bundle identity, version, build, launcher and update key.
+
+The old monitor keeps running during the atomic swap. The replacement must open its menu, validate the installed bundle and scan local jobs before acknowledging startup. If it fails this check, the old process swaps the original back and records the failed build to avoid retrying it. Wait for a newer build or reinstall manually. This startup check does not cover crashes after handoff, an interrupted disk write or power loss. A failed filesystem restore requires manual recovery.
+
+The previous app remains in a unique subfolder of `~/Library/Application Support/AgentLineage/Updates/`. To recover manually, quit the menu app, verify the saved version and signature, and restore the complete bundle to its original path. Update signatures are separate from Apple notarization. The app is ad hoc signed and has no Apple notarization.
+
+## Release maintainer
+
+1. Increase both version numbers in Info.plist. Keep the same bundle ID and public key. Run `./test.sh` and `Tests/update-lab.sh` on a logged-in Mac. The latter uses disposable app identities, a local feed and a temporary in-memory key, with live monitoring disabled. It tests a successful replacement and a failed start. The fixture versions are synthetic.
+2. Build with `./build.sh`. From the repository root, package and sign with the verified [Sparkle tools](https://github.com/sparkle-project/Sparkle/releases/tag/2.11.1). The signing script uses the existing login Keychain account `local.agentlineage.monitor.updates` and checks the public key before signing. Protect access to this key. Losing it requires a manual upgrade to establish a new key.
+
+```sh
+version=$(plutil -extract CFBundleShortVersionString raw Info.plist)
+zip="AgentLineage-$version-macOS-arm64.zip"
+ditto -ck --norsrc --noextattr --keepParent build/AgentLineage.app "$zip"
+SPARKLE_BIN=/path/to/Sparkle/bin Tools/sign-release.sh "$zip"
+```
+
+3. For an approved release, attach the ZIP, `AgentLineage-update.json` and `SHA256SUMS.txt` to the same draft GitHub release. Use a tag matching the version with a leading `v`. Verify all assets before marking the release latest. Changing the archive requires a new signature.

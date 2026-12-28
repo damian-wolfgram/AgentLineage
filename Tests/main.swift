@@ -400,3 +400,38 @@ do {
     "PASS · handshake binding, missing commands, update detection, one notification, blocked rollback, migration and recovery"
   )
 }
+
+import CryptoKit
+do {
+  let k = Curve25519.Signing.PrivateKey()
+  let key = k.publicKey.rawRepresentation
+  let bytes = Data("signed archive sample".utf8)
+  let file = tmp.appendingPathComponent("archive")
+  let sha = SHA256.hash(data: bytes).map {String(format:"%02x",$0)}.joined()
+  let r = Release(version:"0.5.1",build:11,sha256:sha,size:bytes.count)
+  let payload = try JSONEncoder().encode(r)
+  let sig = try k.signature(for:payload)
+  let signed = try JSONEncoder().encode(Release.Envelope(payload:payload,signature:sig))
+  func accepts(_ envelope:Data,_ tag:String="v0.5.1",_ current:String="0.5.0",_ build:Int=10)->Bool {
+    (try? Release.verify(envelope,key:key,tag:tag,current:current,build:build)) == r
+  }
+  precondition(accepts(signed))
+  precondition(!accepts(signed,"v0.5.2") && !accepts(signed,"v0.5.1","0.6.0"))
+  precondition(!accepts(signed,"v0.5.1","0.4.2",11))
+  precondition(!accepts(signed,"v0.5.1","0.5.1"))
+  let forged = try JSONEncoder().encode(Release.Envelope(payload:payload+Data([32]),signature:sig))
+  precondition(!accepts(forged))
+  for invalid in ["0.4.2/../x","-1.0.0","1.0.0-beta","0.00.2","0.5.0/"] {
+    precondition((try? Release.parts(invalid)) == nil)
+  }
+  try bytes.write(to:file)
+  try r.verifyArchive(file)
+  try Data(repeating:0,count:bytes.count).write(to:file)
+  precondition((try? r.verifyArchive(file)) == nil)
+  precondition(!Release.due(21600,last:1,failed:false) && Release.due(21601,last:1,failed:false))
+  precondition(Release.due(1801,last:1,failed:true))
+  precondition(Release.delay(receiver:true,first:5,now:5)==900)
+  precondition(Release.delay(receiver:false,first:5,now:5)==0)
+  precondition(Release.delay(receiver:true,first:5,now:905)==0)
+  print("PASS · signature, tampering, archive integrity, replay, version order, six-hour checks, retry and paired delay")
+}

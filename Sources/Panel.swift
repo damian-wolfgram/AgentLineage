@@ -428,6 +428,8 @@ struct Panel: View {
               }
               Divider()
             }
+            UpdateControls()
+            Divider()
             Text("Claude subagents").font(.headline)
             Text(
               "Optional hooks show individual Claude subagents. Merge the example into your Claude settings to enable them."

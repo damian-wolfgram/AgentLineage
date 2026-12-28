@@ -8,10 +8,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
   var timer: Timer?
   var sampler = HealthSampler()
   func tick() {
-    feed.health = sampler.sample()
-    feed.refreshUsage()
-    feed.update?(feed.warning.isEmpty ? feed.live.count : -1)
-    feed.refresh()
+    Updates.shared.tick(feed)
+    if Updates.shared.switching { return }
+    #if !UPDATE_LAB
+      feed.health = sampler.sample()
+      feed.refreshUsage()
+      feed.update?(feed.warning.isEmpty ? feed.live.count : -1)
+      feed.refresh()
+    #endif
   }
   func applicationDidFinishLaunching(_ notification: Notification) {
     guard let button = item.button else { return }
@@ -49,12 +53,30 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
         feed.pair == nil ? details : feed.machines.map { $0.detail }.joined(separator: "\n")
       button?.setAccessibilityLabel(details)
     }
-    feed.pair?.start()
+    Updates.trial { [self] in startMonitoring() }
+  }
+  func startMonitoring() {
+    #if UPDATE_LAB
+      let root = UpdateKit.root
+      try? Data(UpdateKit.version.utf8).write(
+        to: root.appendingPathComponent("running"), options: .atomic)
+      if CommandLine.arguments.contains("--update-trial") { exit(0) }
+      Updates.shared.checks = true
+      Updates.shared.automatic = true
+      UserDefaults.standard.removeObject(forKey: "failedBuild")
+      UserDefaults.standard.removeObject(forKey: "releaseAttempt")
+      DispatchQueue.main.asyncAfter(deadline: .now() + 40) { NSApp.terminate(nil) }
+    #else
+      feed.pair?.start()
+    #endif
     tick()
     timer = Timer.scheduledTimer(withTimeInterval: 3, repeats: true) { [weak self] _ in
       self?.tick()
     }
     timer?.tolerance = 0.5
+  }
+  func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+    Updates.shared.switching ? .terminateCancel : .terminateNow
   }
   @objc func toggle() {
     if pop.isShown {
@@ -76,6 +98,16 @@ if CommandLine.arguments.dropFirst().first == "--exchange" {
     try pair.respond(CommandLine.arguments[2])
     exit(0)
   } catch { exit(1) }
+}
+if CommandLine.arguments.contains("--update-status") {
+  let d = UserDefaults.standard
+  print(
+    "Version", UpdateKit.version, "build", UpdateKit.build, "checks",
+    d.bool(forKey: "checkReleases"), "automatic", d.bool(forKey: "installReleases"))
+  print(
+    "Last checked", d.double(forKey: "lastReleaseCheck"),
+    d.string(forKey: "releaseStatus") ?? "Never")
+  exit(0)
 }
 if CommandLine.arguments.contains("--fleet") {
   guard let pair = Pairing.load() else {

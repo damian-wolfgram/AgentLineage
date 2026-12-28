@@ -38,6 +38,7 @@ extension Feed {
       if active && (time - lastWrite >= 2 || time < lastWrite) {
         do {
           var snapshot = Snapshot(pair.local, health, localRows, at: time, usage: localUsage)
+          snapshot.installIntent = Updates.shared.intent
           if !ownsClaude && autoClaude { snapshot.claudeRequest = askedAt }
           try snapshot.save(pair.local)
           lastWrite = time

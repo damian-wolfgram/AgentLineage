@@ -6,6 +6,10 @@
 
 [Download v0.4.2 for Apple silicon](https://github.com/damian-wolfgram/AgentLineage/releases/download/v0.4.2/AgentLineage-0.4.2-macOS-arm64.zip) · [Install](#install) · [Build from source](#build-from-source) · [Release notes](https://github.com/damian-wolfgram/AgentLineage/releases/tag/v0.4.2)
 
+## Signed updates in v0.5.0 (local preview)
+
+Open **Settings → Updates** to check GitHub, review the current version or enable automatic installation. Each Mac checks independently. Paired Macs stagger automatic installation. The previous monitor restores its bundle if the new version fails its startup check. [Setup, recovery and release signing](docs/updates.md)
+
 ## Automatic Claude Code compatibility checks
 
 When Claude Code updates, AgentLineage checks whether the new version supports the built-in `/usage` command. Compatible updates can continue refreshing quota without waiting for another AgentLineage release.
