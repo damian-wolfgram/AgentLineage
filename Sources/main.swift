@@ -105,6 +105,9 @@ if CommandLine.arguments.contains("--fleet") {
 if CommandLine.arguments.contains("--claude-refresh-status") {
   let c = ClaudeSchedule.saved
   print(
+    "Claude Code", c.version ?? "unknown", "compatibility",
+    c.history?.mapValues { $0.rawValue } ?? [:])
+  print(
     "enabled", UserDefaults.standard.bool(forKey: "autoClaude"), "outcome",
     c.outcome?.rawValue ?? "none", "verified", c.verified, "attempt", c.lastAttempt,
     "last verified", c.lastVerified, "retry", c.retryAfter)

@@ -91,7 +91,7 @@ extension Feed {
     }
   }
   func authorize() {
-    guard !levels.isEmpty || policy.cpu || policy.memory || policy.offline else {
+    guard autoClaude || !levels.isEmpty || policy.cpu || policy.memory || policy.offline else {
       notice = ""
       return
     }

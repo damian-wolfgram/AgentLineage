@@ -48,19 +48,44 @@ extension Feed {
   func refreshUsage(force: Bool = false) {
     let clock = Date().timeIntervalSince1970
     guard !reading else { return }
-    let check = autoClaude && ownsClaude && checks.due(now: clock, opened: pendingOpen)
+    let schedule = checks
+    let inspect =
+      autoClaude && ownsClaude
+      && (clock - lastInspection >= 30 || pendingOpen || force
+        || schedule.due(now: clock, opened: false))
+    let binary = inspect ? ClaudeBinary.installed() : nil
+    if inspect { lastInspection = clock }
+    let check =
+      inspect && schedule.needsCheck(binary?.identity ?? "absent", now: clock, opened: pendingOpen)
+    verifying = check
     pendingOpen = false
     guard check || force || clock - lastRead > 60 || clock < lastRead else { return }
     lastRead = clock
     reading = true
     let id = pair?.local.id ?? "local"
-    DispatchQueue.global(qos: .utility).async {
-      let outcome = check ? ClaudeRefresh.run() : nil
+    DispatchQueue.global(qos: .utility).async { [self] in
+      let outcome = check ? ClaudeRefresh.check(binary, schedule: schedule) : nil
       let report = self.reader.read(id, force: force)
-      DispatchQueue.main.async {
+      DispatchQueue.main.async { [self] in
         if let outcome {
-          self.checks.record(outcome, now: clock)
+          self.verifying = false
+          let notify = self.checks.finish(outcome, now: clock)
           self.checks.save()
+          if notify && self.autoClaude {
+            let content = UNMutableNotificationContent()
+            content.title = "Claude quota refresh paused"
+            content.body = self.claudeStatus
+            UNUserNotificationCenter.current().add(
+              UNNotificationRequest(
+                identifier: "claude-compatibility", content: content, trigger: nil)
+            ) { [weak self] error in
+              if error != nil {
+                DispatchQueue.main.async {
+                  self?.notice = "Allow notifications in System Settings."
+                }
+              }
+            }
+          }
         }
         self.localUsage = report
         self.reading = false

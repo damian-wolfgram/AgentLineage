@@ -22,11 +22,16 @@ final class Feed: ObservableObject {
   var askedAt = 0.0
   var usageVisible = false
   var pendingOpen = false
+  var lastInspection = 0.0
+  @Published var verifying = false
   @Published var checks = ClaudeSchedule.saved
   @Published var autoClaude = UserDefaults.standard.bool(forKey: "autoClaude") {
     didSet {
       UserDefaults.standard.set(autoClaude, forKey: "autoClaude")
-      if autoClaude { requestClaude() }
+      if autoClaude {
+        authorize()
+        requestClaude()
+      }
     }
   }
   var ownsClaude: Bool {
@@ -51,13 +56,18 @@ final class Feed: ObservableObject {
       return paused || remote.allSatisfy { $0.health == nil }
         ? "Waiting for paired Mac" : "Auto · Shared by paired Mac"
     }
+    if verifying { return "Verifying Claude Code compatibility…" }
+    let name = checks.version.map { "Claude Code " + $0 } ?? "Claude Code"
     switch checks.outcome {
-    case .unsupported: return "Paused · Requires tested Claude Code 2.1.358 and launcher"
-    case .unsafe: return "Stopped · Could not verify zero usage"
+    case .unsupported:
+      return checks.version == nil
+        ? "Paused · Check Claude Code installation and compatibility"
+        : name + " · Incompatible command or report"
+    case .unsafe: return name + " · Stopped · Zero usage unverified"
     case .unavailable:
       return "Unavailable · Retrying after "
         + Date(timeIntervalSince1970: checks.retryAfter).formatted(date: .omitted, time: .shortened)
-    case .verified: return "Auto · Every 5 min · Last check used 0 tokens"
+    case .verified: return name + " · Verified · 0 tokens · Every 5 min"
     case nil: return "Checking Claude quota…"
     }
   }
@@ -401,6 +411,23 @@ struct Panel: View {
             Text(feed.claudeStatus).font(.caption).foregroundStyle(.secondary).fixedSize(
               horizontal: false, vertical: true)
             Divider()
+            if feed.ownsClaude, let versions = feed.checks.history, !versions.isEmpty {
+              DisclosureGroup("Claude Code compatibility") {
+                ForEach(versions.keys.sorted(by: >), id: \.self) { v in
+                  HStack {
+                    Text(v).monospacedDigit()
+                    Spacer()
+                    let state = versions[v]
+                    Text(
+                      state == .verified
+                        ? "Verified" : state == .unavailable ? "Unavailable" : "Incompatible"
+                    )
+                    .foregroundStyle(state == .verified ? green : Color.orange)
+                  }.font(.callout).padding(.top, 5)
+                }
+              }
+              Divider()
+            }
             Text("Claude subagents").font(.headline)
             Text(
               "Optional hooks show individual Claude subagents. Merge the example into your Claude settings to enable them."

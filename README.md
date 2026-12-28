@@ -8,11 +8,11 @@
 
 ## Automatic Claude quota refresh
 
-**New in v0.4.1** · AgentLineage can check Claude’s remaining quota about every five minutes. Opening **Usage** can request an earlier check after two minutes. On two paired Macs, one Mac checks and shares the result over Tailscale.
+**v0.4.2 source preview** · AgentLineage can check Claude’s remaining quota about every five minutes. Opening **Usage** can request an earlier check after two minutes. On two paired Macs, one Mac checks and shares the result over Tailscale.
 
-Automatic checks are opt-in and require **Claude Code 2.1.358** on the Mac that runs them. [Install the launcher](#set-up-the-launcher), then turn on **Settings → Automatically refresh Claude quota**. Other CLI versions can still use manual `/usage`.
+Automatic checks are opt-in. The v0.4.1 download requires Claude Code 2.1.358. The v0.4.2 source checks compatibility automatically when Claude Code changes. [Install the launcher](#set-up-the-launcher), then turn on **Settings → Automatically refresh Claude quota**. Expand **Claude Code compatibility** on the checking Mac to see results by version.
 
-All three automatic checks in our two-Mac test reported zero model turns, zero tokens and $0 cost. [Set up refresh and verify the result](docs/usage.md#automatic-claude-refresh).
+Live checks with Claude Code 2.1.355 and 2.1.358 reported zero model turns, zero tokens and $0 cost. A new version’s accounting can only be verified after its first check. [Set up refresh and verify the result](docs/usage.md#automatic-claude-refresh).
 
 ## Four tabs
 

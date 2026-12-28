@@ -1,5 +1,13 @@
 # Release notes
 
+## v0.4.2 — Claude Code compatibility checks (unreleased)
+
+- Detect a changed Claude Code installation and confirm that it advertises the built-in `/usage` command before refreshing.
+- Recheck reported turns, tokens, API time and cost on every refresh. Pause incompatible versions and retry temporary failures with backoff.
+- See per-version results in Settings on the checking Mac. Paired receivers continue to share its quota readings.
+
+[Setup and limits](docs/usage.md#when-claude-code-updates)
+
 ## v0.4.1 — Automatic Claude quota refresh
 
 AgentLineage can now refresh Claude quota automatically. One Mac checks the subscription and shares the result with a paired Mac over Tailscale.

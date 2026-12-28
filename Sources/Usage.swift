@@ -98,13 +98,6 @@ enum QuotaReader {
     task.currentDirectoryURL = home
     var vars = env
     vars["PATH"] = paths.joined(separator: ":") + ":/usr/bin:/bin:/usr/sbin:/sbin"
-    if name == "agentlineage" || name == "claude" {
-      vars["DISABLE_AUTOUPDATER"] = "1"
-      for key in [
-        "ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN", "ANTHROPIC_BASE_URL",
-        "CLAUDE_CODE_OAUTH_TOKEN", "CLAUDE_CONFIG_DIR",
-      ] where vars[key] != nil { return nil }
-    }
     task.environment = vars
     task.standardInput = request
     task.standardOutput = out
@@ -136,7 +129,7 @@ enum QuotaReader {
     return nil
   }
   static let rpc = """
-    {"method":"initialize","params":{"clientInfo":{"name":"agentlineage","version":"0.4.1"}},"id":1}
+    {"method":"initialize","params":{"clientInfo":{"name":"agentlineage","version":"0.4.2"}},"id":1}
     {"method":"initialized"}
     {"method":"account/rateLimits/read","id":2}
     """ + "\n"

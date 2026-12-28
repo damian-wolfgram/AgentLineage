@@ -15,7 +15,7 @@ On paired Macs, choose **Usage → All Macs** for the combined view. The selecto
 
 ## Automatic Claude refresh
 
-Automatic checks start **off**. This release runs them only with **Claude Code 2.1.358**. If your CLI version differs, skip automatic setup and use the [manual check](#check-each-provider).
+Automatic checks start **off**. Starting with v0.4.2, AgentLineage checks each new installation automatically. The v0.4.1 download requires Claude Code 2.1.358. You can always use the [manual check](#check-each-provider).
 
 ### Set up the checking Mac
 
@@ -38,6 +38,12 @@ AgentLineage runs Claude Code’s built-in `/usage` command in safe mode with to
 
 The receiving Mac does not take over when disconnected. Pausing sharing stops the exchange of snapshots. To stop local checks, turn off automatic refresh on the initiating Mac. The launcher keeps a local record of each check. AgentLineage excludes these records from agent counts and shared job history and discards the command output after validation.
 
+### When Claude Code updates
+
+On the checking Mac, AgentLineage watches for a replaced executable while automatic refresh is enabled. Before sending `/usage`, it asks that same process for its version and built-in commands. It skips the command if the response is incompatible or the version was previously blocked. Every refresh must pass the accounting checks below.
+
+Expand **Settings → Claude Code compatibility** on the checking Mac to see the latest result for each detected version. A safety stop pauses automatic checks for the affected version. Allow macOS notifications for AgentLineage to receive pause alerts. A different version is checked automatically, even after a pause. Temporary failures retry with increasing delays.
+
 ### Verify the result
 
 Run this on the checking Mac after the first refresh.
@@ -50,7 +56,7 @@ Run this on the checking Mac after the first refresh.
 | --- | --- |
 | `verified` | Claude reported zero model turns, zero input, output and cache tokens, zero model API duration and zero cost. Both model usage records were empty and the local quota cache updated. |
 | `none` | No completed check on this Mac. This is expected on a receiving Mac. Check **All Macs** for shared readings. |
-| `unsupported` | Check the exact Claude Code version and launcher path. Automatic checks pause on untested versions. |
+| `unsupported` | Check the Claude Code installation, command support and structured usage report. Install a compatible version to resume. |
 | `unavailable` | No usable fresh report. Check sign-in and connectivity. Retries back off from five minutes to one hour. |
 | `unsafe` | The accounting check failed. Automatic checks stop. Use manual verification and investigate the CLI response. |
 

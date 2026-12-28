@@ -1,3 +1,4 @@
+import CoreFoundation
 import Foundation
 
 // Aggregated diagnostics only. Never retain the command stream or the subscription identity.
@@ -8,8 +9,40 @@ struct ClaudeSchedule: Codable {
   var lastAttempt = 0.0, lastVerified = 0.0, retryAfter = 0.0
   var failures = 0, verified = 0
   var outcome: ClaudeOutcome?
+  var installation: String?
+  var version: String?
+  var history: [String: ClaudeOutcome]?
+  var blocked: Bool { outcome == .unsafe || (outcome == .unsupported && installation != "absent") }
+  func needsCheck(_ identity: String, now: Double, opened: Bool) -> Bool {
+    // An installation change invalidates the old refresh schedule.
+    if installation != identity { return true }
+    return !blocked && due(now: now, opened: opened)
+  }
+  mutating func finish(_ result: ClaudeCheck, now: Double) -> Bool {
+    let previous = outcome
+    let oldVersion = version
+    if installation == nil && outcome == .unsafe {
+      var versions = history ?? [:]
+      versions["2.1.358"] = .unsafe
+      history = versions
+    }
+    if installation != result.identity { failures = 0 }
+    installation = result.identity
+    version = result.version
+    if let v = result.version {
+      var versions = history ?? [:]
+      versions[v] = result.outcome
+      history = versions
+    }
+    record(result.outcome, now: now)
+    return result.outcome != .verified && (previous != outcome || oldVersion != version)
+  }
+  func allows(_ candidate: String) -> Bool {
+    if installation == nil && outcome == .unsafe && candidate == "2.1.358" { return false }
+    return history?[candidate] != .unsafe && history?[candidate] != .unsupported
+  }
   func due(now: Double, opened: Bool) -> Bool {
-    guard outcome != .unsafe, now >= retryAfter else { return false }
+    guard !blocked, now >= retryAfter else { return false }
     if lastAttempt == 0 { return true }
     return now - lastAttempt >= (opened ? 120 : 300)
   }
@@ -36,9 +69,9 @@ struct ClaudeSchedule: Codable {
 }
 enum ClaudeRefresh {
   static let prefix = "AgentLineage quota check · "
-  static let version = "2.1.358 (Claude Code)"
   static let args = [
-    "--", "-p", "/usage", "--safe-mode", "--strict-mcp-config", "--tools", "",
+    "--", "-p", "--input-format", "stream-json", "--safe-mode", "--strict-mcp-config", "--tools",
+    "",
     "--no-session-persistence", "--verbose", "--output-format", "stream-json",
   ]
   static func visible(_ run: Run) -> Bool {
@@ -46,21 +79,32 @@ enum ClaudeRefresh {
       && UUID(uuidString: String(run.label.dropFirst(prefix.count))) != nil)
   }
   static func validate(_ data: Data) -> ClaudeOutcome {
+    func zero(_ value: Any?) -> Bool {
+      guard let number = value as? NSNumber, CFGetTypeID(number) != CFBooleanGetTypeID() else {
+        return false
+      }
+      return number.doubleValue == 0
+    }
     let frames = data.split(separator: 10).map { jsonMap(Data($0)) }
     let results = frames.filter { $0["type"] as? String == "result" }
-    guard results.count == 1, let final = results.first else { return .unavailable }
-    guard final["num_turns"] as? Int == 0, final["duration_api_ms"] as? Int == 0,
-      final["total_cost_usd"] as? Double == 0,
+    guard results.count == 1, let final = results.first, frames.allSatisfy({ !$0.isEmpty }) else {
+      return .unsafe
+    }
+    guard zero(final["num_turns"]), zero(final["duration_api_ms"]),
+      zero(final["total_cost_usd"]),
       (final["modelUsage"] as? ObjectMap)?.isEmpty == true,
       let u = final["usage"] as? ObjectMap,
       ["input_tokens", "output_tokens", "cache_creation_input_tokens", "cache_read_input_tokens"]
-        .allSatisfy({ u[$0] as? Int == 0 })
+        .allSatisfy({ zero(u[$0]) })
     else { return .unsafe }
-    guard final["subtype"] as? String == "success", final["is_error"] as? Bool == false,
+    guard final["subtype"] as? String == "success", final["is_error"] as? Bool == false else {
+      return .unavailable
+    }
+    guard
       let report = frames.compactMap({ $0["usage_report"] as? ObjectMap }).first,
       let session = report["session"] as? ObjectMap
-    else { return .unavailable }
-    guard session["total_cost_usd"] as? Double == 0, session["total_api_duration_ms"] as? Int == 0,
+    else { return .unsupported }
+    guard zero(session["total_cost_usd"]), zero(session["total_api_duration_ms"]),
       (session["model_usage"] as? ObjectMap)?.isEmpty == true
     else { return .unsafe }
     guard let limits = report["rate_limits"] as? ObjectMap,
@@ -69,23 +113,147 @@ enum ClaudeRefresh {
     else { return .unavailable }
     return .verified
   }
-  static func run() -> ClaudeOutcome {
-    // Require the tested CLI and fixed built-in command. Never fall back to a natural-language prompt.
-    guard fm.isExecutableFile(atPath: home.path + "/.local/bin/agentlineage"),
-      let data = QuotaReader.invoke("claude", ["--version"]),
-      String(decoding: data, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines)
-        == version
-    else { return .unsupported }
+  static func check(_ binary: ClaudeBinary?, schedule: ClaudeSchedule) -> ClaudeCheck {
+    guard let binary else {
+      return ClaudeCheck(identity: "absent", version: nil, outcome: .unsupported)
+    }
+    let initial = ClaudeCheck(identity: binary.identity, version: nil, outcome: .unavailable)
+    let launcher = home.appendingPathComponent(".local/bin/agentlineage")
+    guard fm.isExecutableFile(atPath: launcher.path) else { return initial }
+    var vars = env
+    for key in [
+      "ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN", "ANTHROPIC_BASE_URL", "CLAUDE_CODE_OAUTH_TOKEN",
+      "CLAUDE_CONFIG_DIR",
+    ] where vars[key] != nil { return initial }
+    vars["DISABLE_AUTOUPDATER"] = "1"
+    vars["PATH"] =
+      binary.path.deletingLastPathComponent().path + ":" + (vars["PATH"] ?? "/usr/bin:/bin")
+    let task = Process()
+    let request = Pipe()
+    let reply = Pipe()
+    task.executableURL = launcher
+    task.currentDirectoryURL = home
+    task.arguments = [prefix + UUID().uuidString] + args
+    task.environment = vars
+    task.standardInput = request
+    task.standardOutput = reply
+    task.standardError = FileHandle.nullDevice
+    let write = request.fileHandleForWriting
+    let read = reply.fileHandleForReading
+    var check = initial
+    let id = UUID().uuidString
     let start = Date().timeIntervalSince1970
-    guard let stream = QuotaReader.invoke("agentlineage", [prefix + UUID().uuidString] + args)
-    else { return .unavailable }
-    let result = validate(stream)
-    guard result == .verified else { return result }
-    guard let file = try? Data(contentsOf: home.appendingPathComponent(".claude.json")),
-      QuotaReader.claudeLimits(file, device: "local").contains(where: {
-        $0.sampled >= start - 1 && $0.reset > start
-      })
-    else { return .unavailable }
-    return .verified
+    var sent = false
+    do {
+      try task.run()
+      defer {
+        try? write.close()
+        if task.isRunning { task.terminate() }
+      }
+      try write.write(
+        contentsOf: Data(
+          ("{\"type\":\"control_request\",\"request_id\":\"" + id
+            + "\",\"request\":{\"subtype\":\"initialize\"}}\n").utf8))
+      var fd = pollfd(fd: read.fileDescriptor, events: Int16(POLLIN), revents: 0)
+      let end = ProcessInfo.processInfo.systemUptime + 25
+      var pending = Data()
+      var stream = Data()
+      while pending.count + stream.count < 1_048_576 {
+        let ms = Int32(1000 * (end - ProcessInfo.processInfo.systemUptime))
+        guard ms > 0, poll(&fd, 1, ms) > 0 else { break }
+        let chunk = read.availableData
+        if chunk.isEmpty {
+          if sent {
+            check.outcome = validate(stream + pending)
+            if check.outcome == .verified {
+              guard binary.unchanged,
+                let file = try? Data(contentsOf: home.appendingPathComponent(".claude.json")),
+                QuotaReader.claudeLimits(file, device: "local").contains(where: {
+                  $0.sampled >= start - 1 && $0.reset > start
+                })
+              else {
+                check.outcome = .unavailable
+                return check
+              }
+            }
+          }
+          return check
+        }
+        if sent {
+          stream.append(chunk)
+          continue
+        }
+        pending.append(chunk)
+        while let i = pending.firstIndex(of: 10) {
+          let frame = jsonMap(Data(pending[..<i]))
+          pending.removeSubrange(...i)
+          guard frame["type"] as? String == "control_response" else { continue }
+          guard binary.unchanged else { return check }
+          guard let info = handshake(frame, id: id) else {
+            check.outcome = .unsupported
+            return check
+          }
+          check.version = info.version
+          guard schedule.allows(info.version) else {
+            check.outcome = schedule.history?[info.version] ?? .unsafe
+            return check
+          }
+          guard info.supportsUsage else {
+            check.outcome = .unsupported
+            return check
+          }
+          // No user input is sent until this very process reports the built-in command.
+          check.outcome = .unsafe
+          let message =
+            #"{"type":"user","message":{"role":"user","content":"/usage"},"session_id":"","parent_tool_use_id":null}"#
+          try write.write(contentsOf: Data((message + "\n").utf8))
+          sent = true
+          try write.close()
+          stream = pending
+          pending = Data()
+          break
+        }
+      }
+    } catch { return check }
+    return check
+  }
+  static func handshake(_ frame: ObjectMap, id: String) -> (version: String, supportsUsage: Bool)? {
+    guard frame["type"] as? String == "control_response",
+      let response = frame["response"] as? ObjectMap, response["request_id"] as? String == id,
+      response["subtype"] as? String == "success", let info = response["response"] as? ObjectMap,
+      let version = info["claude_code_version"] as? String,
+      version.range(of: #"^[0-9]{1,6}\.[0-9]{1,6}\.[0-9]{1,6}\z"#, options: .regularExpression)
+        != nil,
+      let commands = info["commands"] as? [ObjectMap]
+    else { return nil }
+    return (version, commands.contains { $0["name"] as? String == "usage" })
+  }
+}
+
+struct ClaudeCheck {
+  let identity: String
+  var version: String?
+  var outcome: ClaudeOutcome
+}
+struct ClaudeBinary {
+  let path: URL, identity: String
+  init?(_ file: URL) {
+    let actual = file.resolvingSymlinksInPath()
+    guard fm.isExecutableFile(atPath: file.path),
+      let attrs = try? fm.attributesOfItem(atPath: actual.path),
+      let inode = attrs[.systemFileNumber] as? NSNumber, let size = attrs[.size] as? NSNumber,
+      let date = attrs[.modificationDate] as? Date
+    else { return nil }
+    path = file
+    identity = usageTag(
+      [actual.path, inode.stringValue, size.stringValue, String(date.timeIntervalSince1970)].joined(
+        separator: "|"))
+  }
+  var unchanged: Bool { ClaudeBinary(path)?.identity == identity }
+  static func installed() -> Self? {
+    for folder in [home.path + "/.local/bin", "/opt/homebrew/bin", "/usr/local/bin"] {
+      if let c = Self(URL(fileURLWithPath: folder + "/claude")) { return c }
+    }
+    return nil
   }
 }
