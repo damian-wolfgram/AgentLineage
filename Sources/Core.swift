@@ -77,6 +77,8 @@ struct Run: Codable, Identifiable, Equatable {
   var parentID: String?
   var parentLabel: String?
   var childID: String?
+  var nativeSession: String?
+  var nativeChildIDs: [String]?
   var live: Bool { end == nil }
   var status: String {
     if engine == .agy && childID != nil { return state }
@@ -197,6 +199,9 @@ func scan(_ dir: URL = directory, _ source: URL = sessions) throws -> [Run] {
     try r.save(dir)
     rows.append(r)
   }
-  if system { rows += nativeChildren(now) }
+  if system {
+    let children = nativeChildren(now).map { linkChild($0, to: rows) }
+    rows += children
+  }
   return rows.sorted { ($0.end ?? $0.start) > ($1.end ?? $1.start) }
 }

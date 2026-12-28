@@ -239,30 +239,44 @@ func antigravityChildren(_ file: URL, now: Double, keepOlder: Bool = false) -> [
     extended
     ? "COALESCE(NULLIF(c.parent_conversation_id,''),c.spawner_conversation_id)"
     : "c.parent_conversation_id"
+  let hasBusyFlag =
+    sqlite3_table_column_metadata(
+      db, nil, "conversation_summaries", "not_fully_idle", nil, nil, nil, nil, nil) == SQLITE_OK
   let sql = """
     SELECT c.conversation_id,\(relation),c.agent_name,c.status,
       CAST(strftime('%s',c.last_modified_time) AS INTEGER),c.killed,c.workspace_uris,
-      CAST(strftime('%s',c.last_user_input_time) AS INTEGER),p.status,p.killed
+      CAST(strftime('%s',c.last_user_input_time) AS INTEGER),p.status,p.killed,\(hasBusyFlag ? "p.not_fully_idle":"0")
     FROM conversation_summaries c JOIN conversation_summaries p ON p.conversation_id=\(relation)
-    WHERE (c.nesting_depth>0 OR \(extended ? "c.spawner_conversation_id<>''" : "0")) AND \(relation)<>'' AND strftime('%s',c.last_modified_time) >= ?
+    WHERE (c.nesting_depth>0 OR \(extended ? "c.spawner_conversation_id<>''" : "0")) AND \(relation)<>'' AND (CAST(strftime('%s',c.last_modified_time) AS INTEGER) >= ? OR c.status='CASCADE_RUN_STATUS_RUNNING')
     """
   var stmt: OpaquePointer?
   guard sqlite3_prepare_v2(db, sql, -1, &stmt, nil) == SQLITE_OK else { return [] }
   defer { sqlite3_finalize(stmt) }
-  sqlite3_bind_text(
-    stmt, 1, String(Int(keepOlder ? 0 : now - 604800)), -1,
-    unsafeBitCast(-1, to: sqlite3_destructor_type.self))
+  sqlite3_bind_int64(stmt, 1, Int64(keepOlder ? 0 : now - 604800))
   func col(_ i: Int32) -> String { sqlite3_column_text(stmt, i).map { String(cString: $0) } ?? "" }
   var output = [Run]()
   while sqlite3_step(stmt) == SQLITE_ROW {
     guard let id = valid(col(0)), let parent = valid(col(1)), id != parent else { continue }
-    let updated = Double(sqlite3_column_int64(stmt, 4))
+    var updated = Double(sqlite3_column_int64(stmt, 4))
+    // CLI 1.6 can leave the child timestamp at year one until the conversation ends.
+    // Use only file metadata from that exact child's DB and WAL, never the parent's time.
+    if updated <= 0 && col(3) == "CASCADE_RUN_STATUS_RUNNING" {
+      let folder = file.deletingLastPathComponent().appendingPathComponent("conversations")
+      updated =
+        [".db", ".db-wal"].compactMap { suffix -> Double? in
+          let url = folder.appendingPathComponent(id + suffix)
+          return (try? url.resourceValues(forKeys: [.contentModificationDateKey]))?
+            .contentModificationDate?.timeIntervalSince1970
+        }.max() ?? 0
+    }
+    guard updated > 0 && (keepOlder || now - updated <= 604800) else { continue }
     let input = Double(sqlite3_column_int64(stmt, 7))
     let start = input > 0 && input <= updated && updated - input < 86400 ? input : updated
     let killed = sqlite3_column_int(stmt, 5) != 0
     let running =
       col(3) == "CASCADE_RUN_STATUS_RUNNING" && !killed && now - updated < 300 && updated <= now + 5
-      && col(8) != "CASCADE_RUN_STATUS_IDLE" && sqlite3_column_int(stmt, 9) == 0
+      && (col(8) != "CASCADE_RUN_STATUS_IDLE" || sqlite3_column_int(stmt, 10) != 0)
+      && sqlite3_column_int(stmt, 9) == 0
     let paths = (try? JSONDecoder().decode([String].self, from: Data(col(6).utf8))) ?? []
     let path = paths.compactMap { URL(string: $0) }.first(where: { $0.isFileURL })?.path ?? ""
     let name = String(col(2).prefix(80))
@@ -329,4 +343,74 @@ func hook(_ event: ClaudeEvent, dir: URL = directory, parent: Int32? = nil) thro
     r.thread = p.thread
   }
   try r.save(dir)
+}
+
+private struct AntigravityEvent: Decodable {
+  struct Step: Decodable {
+    struct Info: Decodable {
+      struct Child: Decodable { let conversation_id: String }
+      let subagents: [Child]
+    }
+    let conversation_id: String
+    let subagent_info: Info?
+  }
+  let event: String
+  let conversation_id: String?
+  let step_update: Step?
+}
+struct EventLines {
+  private var pending = Data()
+  private var discard = false
+  mutating func consume(_ bytes: Data, run: inout Run) -> Bool {
+    var changed = false
+    var rest = bytes[...]
+    while !rest.isEmpty {
+      let end = rest.firstIndex(of: 10) ?? rest.endIndex
+      if pending.count + end - rest.startIndex > 262144 {
+        discard = true
+        pending.removeAll()
+      }
+      if !discard { pending.append(rest[..<end]) }
+      if end == rest.endIndex { break }
+      rest = rest[(end + 1)...]
+      defer {
+        pending.removeAll()
+        discard = false
+      }
+      guard !discard, let e = try? JSONDecoder().decode(AntigravityEvent.self, from: pending) else {
+        continue
+      }
+      if e.event == "init", run.nativeSession == nil, let sid = valid(e.conversation_id) {
+        run.nativeSession = sid
+        changed = true
+      }
+      if e.event == "step_update", let step = e.step_update, let sid = run.nativeSession,
+        valid(step.conversation_id) == sid
+      {
+        for child in step.subagent_info?.subagents ?? [] {
+          if let id = valid(child.conversation_id), id != sid,
+            run.nativeChildIDs?.contains(id) != true
+          {
+            run.nativeChildIDs = (run.nativeChildIDs ?? []) + [id]
+            changed = true
+          }
+        }
+      }
+    }
+    return changed
+  }
+}
+func linkChild(_ child: Run, to rows: [Run]) -> Run {
+  guard let id = child.childID, let origin = child.origin else { return child }
+  let candidates = rows.filter { r in
+    r.engine == .agy && r.tracked && r.nativeChildIDs?.contains(id) == true
+      && r.nativeSession.map { "Antigravity:" + $0 == origin } == true
+  }
+  guard candidates.count == 1, let parent = candidates.first else { return child }
+  var result = child
+  result.parentID = parent.id
+  result.parentLabel = parent.label
+  result.thread = parent.thread
+  result.attribution = "Antigravity parent ID · Matched CLI event"
+  return result
 }

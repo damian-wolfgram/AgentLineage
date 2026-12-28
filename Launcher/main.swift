@@ -45,7 +45,12 @@ let proc = Process()
 proc.executableURL = URL(fileURLWithPath: binary)
 proc.arguments = flags
 proc.standardInput = FileHandle.standardInput
-proc.standardOutput = FileHandle.standardOutput
+let streaming =
+  engine == .agy
+  && (flags.contains("--output-format=stream-json")
+    || zip(flags, flags.dropFirst()).contains { $0.0 == "--output-format" && $0.1 == "stream-json" })
+let pipe: Pipe? = streaming ? Pipe() : nil
+if let pipe { proc.standardOutput = pipe } else { proc.standardOutput = FileHandle.standardOutput }
 proc.standardError = FileHandle.standardError
 let model =
   flags.firstIndex(of: "--model").flatMap { $0 + 1 < flags.count ? flags[$0 + 1] : nil }
@@ -93,6 +98,16 @@ func save() {
   }
 }
 save()
+if let pipe {
+  // Forward each chunk immediately. Decode only IDs from bounded structured records.
+  var parser = EventLines()
+  while true {
+    let bytes = pipe.fileHandleForReading.availableData
+    if bytes.isEmpty { break }
+    FileHandle.standardOutput.write(bytes)
+    if parser.consume(bytes, run: &run) { save() }
+  }
+}
 proc.waitUntilExit()
 run.end = Date().timeIntervalSince1970
 run.code = proc.terminationStatus + (proc.terminationReason == .uncaughtSignal ? 128 : 0)

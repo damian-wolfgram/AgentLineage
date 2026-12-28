@@ -109,3 +109,37 @@ sqlite3_close(db)
 print(
   "PASS · CLI classification, nested attribution, filters, Claude hook lifecycle and Antigravity parent, spawner, idle, stale and killed records"
 )
+let cliDB = tmp.appendingPathComponent("cli.db")
+precondition(sqlite3_open(cliDB.path, &db) == SQLITE_OK)
+query(
+  """
+  CREATE TABLE conversation_summaries (conversation_id TEXT, parent_conversation_id TEXT,agent_name TEXT,status TEXT,last_modified_time TEXT,killed INT,workspace_uris TEXT,last_user_input_time TEXT,nesting_depth INT,not_fully_idle INT);
+  INSERT INTO conversation_summaries VALUES ('\(id)','','root','CASCADE_RUN_STATUS_IDLE',datetime('now'),0,'[]',datetime('now'),0,1);
+  INSERT INTO conversation_summaries VALUES ('\(other)','\(id)','self','CASCADE_RUN_STATUS_RUNNING','0001-01-01 00:00:00+00:00',0,'[]','0001-01-01 00:00:00+00:00',1,1);
+  """)
+let childFolder = tmp.appendingPathComponent("conversations")
+try fm.createDirectory(at: childFolder, withIntermediateDirectories: true)
+precondition(antigravityChildren(cliDB, now: now).isEmpty)
+try Data().write(to: childFolder.appendingPathComponent(other + ".db-wal"))
+let agChild = antigravityChildren(cliDB, now: now)[0]
+precondition(agChild.live && !antigravityChildren(cliDB, now: now + 330)[0].live)
+query("UPDATE conversation_summaries SET not_fully_idle=0")
+precondition(!antigravityChildren(cliDB, now: now)[0].live)
+sqlite3_close(db)
+var parser = EventLines()
+var agParent = parent
+agParent.provider = .agy
+let lines = """
+  {"event":"init","conversation_id":"\(id)"}
+  {"event":"step_update","step_update":{"conversation_id":"\(id)","subagent_info":{"subagents":[{"conversation_id":"\(other)","initial_prompt":"DO_NOT_SAVE"}]}}}
+  """ + "\n"
+for byte in lines.utf8 { _ = parser.consume(Data([byte]), run: &agParent) }
+precondition(agParent.nativeChildIDs == [other] && agParent.nativeSession == id)
+let registered = linkChild(agChild, to: [agParent])
+precondition(registered.parentID == agParent.id && registered.thread == agParent.thread)
+precondition(linkChild(agChild, to: [agParent, agParent]).thread == nil)
+let encoded = try JSONEncoder().encode(agParent)
+precondition(!String(decoding: encoded, as: UTF8.self).contains("DO_NOT_SAVE"))
+print(
+  "PASS · waiting parent, sentinel child timestamp, WAL freshness, split events and strict ID matching"
+)
