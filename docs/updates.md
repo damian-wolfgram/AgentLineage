@@ -20,9 +20,26 @@ The section shows the running version, last successful check and status. For a r
 
 Starting with v0.5.1, the command shows the last successful check and next scheduled check or retry in UTC. It also reports when automatic checks are off or a check is due. The scheduled time refers to checking GitHub. Installation timing depends on your settings, connectivity and paired Mac delay.
 
+## Read update status in Macs
+
+Starting in v0.5.2, **Macs** shows the running AgentLineage version, last successful GitHub check and update status on each Mac. Times use the viewing Mac’s time zone. The next check is a search for releases, not an installation time.
+
+| Status | Meaning |
+| --- | --- |
+| Up to date | The last check found no newer release. |
+| Available | The listed version needs manual installation from Settings on that Mac. |
+| Scheduled | **Install after** is the earliest time the receiving Mac can start coordinating installation. |
+| Install pending | The update is queued. Coordination or a quota check may delay it. |
+| Updating | The Mac is downloading, verifying or starting the replacement. |
+| Update error | The check or download failed. The retry time appears if automatic checks are on. |
+| Blocked | The updater has blocked that build after a failed installation. |
+| Last known | The Mac is offline. The last reported version and check are historical. |
+
+Older peers can still share jobs and health. Install v0.5.2 or later on both Macs to see the update summaries on both sides.
+
 ## On paired Macs
 
-Each Mac checks GitHub directly. When updates are automatic, the receiving Mac waits 15 minutes from first discovering the release. Paired monitors announce their intent to install for at least 12 seconds and defer to a peer already updating. Simultaneous announcements use the device IDs to decide which goes first. Coordination is best effort while disconnected. A manual installation skips the paired delay. Only an intent timestamp is added to the existing snapshot. No GitHub token or remote installation command is required.
+Each Mac checks GitHub directly. When updates are automatic, the receiving Mac waits 15 minutes from first discovering the release. Paired monitors announce their intent to install for at least 12 seconds and defer to a peer already updating. Simultaneous announcements use the device IDs to decide which goes first. Coordination is best effort while disconnected. A manual installation skips the paired delay. The snapshot includes an intent timestamp and a display-only summary of the running version, target version, status and update times. No GitHub token or remote installation command is required.
 
 ## Automatic rollback
 

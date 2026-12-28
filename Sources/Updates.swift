@@ -289,3 +289,13 @@ struct UpdateControls: View {
     }.disabled(updater.busy)
   }
 }
+
+extension Updates {
+  func summary(receiver: Bool) -> MacUpdate {
+    MacUpdate.summary(
+      version: UpdateKit.version, now: now, last: last,
+      attempt: defaults.double(forKey: "releaseAttempt"), checks: checks, automatic: automatic,
+      retry: defaults.bool(forKey: "releaseRetry"), target: available?.version, blocked: blocked,
+      busy: busy, manual: manual, receiver: receiver, seen: defaults.double(forKey: "seenAt"))
+  }
+}

@@ -7,6 +7,7 @@ struct Machine: Identifiable {
   let time: Double?
   let jobs: [Run]
   var usage: UsageReport? = nil
+  var appUpdate: MacUpdate? = nil
   var id: String { device.id }
   var count: Int { jobs.filter { $0.live }.count }
   var detail: String {
@@ -38,6 +39,7 @@ extension Feed {
       if active && (time - lastWrite >= 2 || time < lastWrite) {
         do {
           var snapshot = Snapshot(pair.local, health, localRows, at: time, usage: localUsage)
+          snapshot.appUpdate = Updates.shared.summary(receiver: !ownsClaude)
           snapshot.installIntent = Updates.shared.intent
           if !ownsClaude && autoClaude { snapshot.claudeRequest = askedAt }
           try snapshot.save(pair.local)
@@ -55,7 +57,7 @@ extension Feed {
         }
         return Machine(
           device: d, health: s?.fresh(time) == true ? s?.health : nil, time: s?.time,
-          jobs: s?.rows(d, at: time) ?? [], usage: s?.usage)
+          jobs: s?.rows(d, at: time) ?? [], usage: s?.usage, appUpdate: s?.appUpdate)
       }
     }
     warnUsage()
@@ -156,9 +158,17 @@ struct FleetView: View {
                 Spacer()
                 Text(String(m.jobs.filter { !$0.live }.count) + " recent").font(.caption)
                   .foregroundStyle(.secondary)
-              }.padding(.horizontal, 20).padding(.bottom, 15)
+              }.padding(.horizontal, 20).padding(.bottom, 9)
             } else {
               Spacer().frame(height: 10)
+            }
+            if m.id == feed.pair?.local.id {
+              LocalUpdateRow(receiver: !feed.ownsClaude, now: feed.now)
+            } else if let update = m.appUpdate {
+              MacUpdateRow(info: update, now: feed.now, stale: m.health == nil)
+            } else if m.health != nil {
+              Text("AgentLineage version and updates unavailable on this peer")
+                .font(.caption).foregroundStyle(.secondary).padding(.bottom, 12)
             }
             Divider()
           }
@@ -198,10 +208,71 @@ struct AlertView: View {
           "Share with paired Macs over Tailscale",
           isOn: Binding(get: { !feed.paused }, set: feed.setPaused))
         Text(
-          "Shares health, task labels, project names, session IDs and usage summaries. Each Mac checks alerts independently."
+          "Shares health, task labels, project names, session IDs, usage summaries, app versions and update timing. Each Mac checks alerts independently."
         ).foregroundStyle(.secondary).font(.caption).fixedSize(horizontal: false, vertical: true)
       }
       if !feed.notice.isEmpty { Text(feed.notice).foregroundStyle(.orange).font(.caption) }
     }
+  }
+}
+
+struct LocalUpdateRow: View {
+  @ObservedObject private var updater = Updates.shared
+  let receiver: Bool
+  let now: Date
+  var body: some View {
+    MacUpdateRow(info: updater.summary(receiver: receiver), now: now, stale: false)
+  }
+}
+
+struct MacUpdateRow: View {
+  let info: MacUpdate
+  let now: Date
+  let stale: Bool
+  private func time(_ stamp: Double) -> String {
+    let date = Date(timeIntervalSince1970: stamp)
+    return date.formatted(
+      date: Calendar.current.isDate(date, inSameDayAs: now) ? .omitted : .abbreviated,
+      time: .shortened)
+  }
+  private var state: (String, String, Color) {
+    if stale { return ("Last known", "clock", .secondary) }
+    let target = info.target.map { "v" + $0 + " · " } ?? ""
+    switch info.phase {
+    case .unchecked: return ("Not checked", "clock", .secondary)
+    case .current: return ("Up to date", "checkmark.circle.fill", green)
+    case .checking: return ("Checking…", "arrow.triangle.2.circlepath", accent)
+    case .available: return (target + "Available", "arrow.down.circle", accent)
+    case .pending: return (target + "Install pending", "hourglass", accent)
+    case .scheduled: return (target + "Scheduled", "clock.fill", accent)
+    case .installing: return (target + "Updating…", "arrow.down.circle.fill", accent)
+    case .retry: return ("Update error", "exclamationmark.triangle", .orange)
+    case .blocked: return (target + "Blocked", "exclamationmark.triangle", .orange)
+    }
+  }
+  private var timing: String {
+    if stale || info.phase == .checking || info.phase == .installing { return "" }
+    if let after = info.installAfter { return "Install after " + time(after) }
+    if info.phase == .pending { return "Waiting to install" }
+    if info.phase == .available { return "Manual install" }
+    guard let next = info.nextCheck else { return "Auto-checks off" }
+    let label = info.phase == .retry ? "Retry" : "Next check"
+    return label + (next <= now.timeIntervalSince1970 ? " due" : " " + time(next))
+  }
+  var body: some View {
+    VStack(alignment: .leading, spacing: 5) {
+      HStack {
+        Text("AgentLineage v" + info.version).fontWeight(.medium)
+        Spacer()
+        Label(state.0, systemImage: state.1).foregroundStyle(state.2)
+      }
+      HStack(alignment: .top) {
+        Text(info.checked.map { "Last checked " + time($0) } ?? "No successful check")
+        Spacer()
+        Text(timing).multilineTextAlignment(.trailing)
+      }.foregroundStyle(.secondary).monospacedDigit()
+    }.font(.caption).padding(.horizontal, 10).padding(.vertical, 8)
+      .background(Color.secondary.opacity(0.075), in: RoundedRectangle(cornerRadius: 8))
+      .padding(.horizontal, 18).padding(.bottom, 12).accessibilityElement(children: .combine)
   }
 }

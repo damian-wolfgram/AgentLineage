@@ -175,3 +175,58 @@ enum UpdateKit {
     }
   }
 }
+
+// A bounded, display-only projection. Never act on a peer's version or schedule.
+struct MacUpdate: Codable, Equatable {
+  enum Phase: String, Codable {
+    case unchecked, current, checking, available, scheduled, pending, installing, retry, blocked
+  }
+  let version: String
+  let checked: Double?
+  let target: String?
+  let phase: Phase
+  let nextCheck: Double?
+  let installAfter: Double?
+
+  var valid: Bool {
+    guard (try? Release.parts(version)) != nil,
+      [checked, nextCheck, installAfter].compactMap({ $0 }).allSatisfy({ (0...1e11).contains($0) }),
+      (phase == .scheduled) == (installAfter != nil)
+    else { return false }
+    if let target { return (try? Release.parts(target)) != nil }
+    return ![.scheduled, .available, .pending, .installing].contains(phase)
+  }
+
+  static func summary(
+    version: String, now: Double, last: Double, attempt: Double,
+    checks: Bool, automatic: Bool, retry: Bool, target: String?, blocked: Bool,
+    busy: Bool, manual: Bool, receiver: Bool, seen: Double
+  ) -> Self {
+    let phase: Phase
+    let next = checks ? Release.nextCheck(last: attempt, failed: retry) : nil
+    var after: Double?
+    if busy {
+      phase = target == nil ? .checking : .installing
+    } else if blocked {
+      phase = .blocked
+    } else if retry {
+      phase = .retry
+    } else if target != nil {
+      if manual {
+        phase = .pending
+      } else if !checks || !automatic {
+        phase = .available
+      } else if receiver && seen > 0 && Release.delay(receiver: true, first: seen, now: now) > 0 {
+        phase = .scheduled
+        after = seen + Release.delay(receiver: true, first: seen, now: seen)
+      } else {
+        phase = .pending
+      }
+    } else {
+      phase = last > 0 ? .current : .unchecked
+    }
+    return Self(
+      version: version, checked: last > 0 ? last : nil, target: target, phase: phase,
+      nextCheck: next, installAfter: after)
+  }
+}

@@ -442,3 +442,37 @@ precondition(!Release.due(1899, last: 100, failed: true))
 precondition(Release.due(1900, last: 100, failed: true))
 precondition(Release.due(99, last: 100, failed: false))
 print("PASS · next scheduled check, retry boundary and clock correction")
+
+do {
+  func summary(_ target: String? = nil, last: Double = 100, time: Double = 101,
+               receiver: Bool = false, checks: Bool = true, auto: Bool = true,
+               manual: Bool = false, retry: Bool = false, blocked: Bool = false,
+               busy: Bool = false) -> MacUpdate {
+    MacUpdate.summary(version: "0.5.2", now: time, last: last, attempt: 100, checks: checks,
+      automatic: auto, retry: retry, target: target, blocked: blocked, busy: busy,
+      manual: manual, receiver: receiver, seen: 100)
+  }
+  let r = "0.5.3"
+  let scheduled = summary(r, receiver: true)
+  precondition(scheduled.phase == .scheduled && scheduled.installAfter == 1000)
+  precondition(summary(r, time: 1000, receiver: true).phase == .pending)
+  precondition(summary(r, receiver: true, manual: true).phase == .pending)
+  precondition(summary(r).phase == .pending && summary(r).installAfter == nil)
+  precondition(summary(r, auto: false).phase == .available)
+  precondition(summary(r, blocked: true).phase == .blocked)
+  precondition(summary(r, busy: true).phase == .installing && summary(busy: true).phase == .checking)
+  precondition(summary(last: 0).phase == .unchecked && summary(last: 0).checked == nil)
+  precondition(summary().phase == .current && summary().nextCheck == 21700)
+  precondition(summary(checks: false).nextCheck == nil && summary(retry: true).nextCheck == 1900)
+  let device = Device(id:"test",name:"Test",ip:"100.64.0.1")
+  var frame = Snapshot(device, Health(cpu:12,pressure:.normal,samples:[12]),[],at:100)
+  let old = try JSONEncoder().encode(frame)
+  precondition(Snapshot.decode(old,device)?.appUpdate == nil && Snapshot.decode(old,device) != nil)
+  frame.appUpdate = scheduled
+  let data = try JSONEncoder().encode(frame)
+  let decoded = Snapshot.decode(data,device)
+  precondition(decoded?.appUpdate == scheduled && decoded?.fresh(117) == false)
+  let broken = Data(String(decoding:data,as:UTF8.self).replacingOccurrences(of:r,with:"private text").utf8)
+  precondition(Snapshot.decode(broken,device) == nil)
+  print("PASS · per-Mac versions, check and retry schedules, delayed and manual installs, legacy peers and invalid versions")
+}

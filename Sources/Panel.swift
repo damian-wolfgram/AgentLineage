@@ -383,6 +383,7 @@ struct Panel: View {
           FleetView(feed: feed, machine: $machine)
         } else {
           HealthView(health: feed.health)
+          LocalUpdateRow(receiver: false, now: feed.now)
           Text("This Mac · No peers paired").foregroundStyle(.secondary)
           Spacer()
         }

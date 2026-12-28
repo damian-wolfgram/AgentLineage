@@ -86,6 +86,7 @@ struct SharedJob: Codable {
   }
 }
 struct Snapshot: Codable {
+  var appUpdate: MacUpdate?
   var installIntent: Double?
   var claudeRequest: Double?
   var usage: UsageReport?
@@ -120,7 +121,7 @@ struct Snapshot: Codable {
   static func decode(_ data: Data, _ device: Device) -> Snapshot? {
     guard data.count <= 1_048_576, let s = try? JSONDecoder().decode(Self.self, from: data),
       (0...1e11).contains(s.time), s.source == device.id, s.version == 1,
-      s.usage?.validReport != false,
+      s.usage?.validReport != false, s.appUpdate?.valid != false,
       s.samples.count <= 20, (s.samples + [s.cpu ?? 0]).allSatisfy({ (0...100).contains($0) }),
       s.jobs.count <= 1500, Set(s.jobs.map { $0.id }).count == s.jobs.count,
       s.jobs.allSatisfy({
