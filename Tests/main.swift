@@ -143,3 +143,34 @@ precondition(!String(decoding: encoded, as: UTF8.self).contains("DO_NOT_SAVE"))
 print(
   "PASS · waiting parent, sentinel child timestamp, WAL freshness, split events and strict ID matching"
 )
+
+let baseline = Ticks(user: 0, system: 0, idle: 0, nice: 0)
+precondition(baseline.percent(since: baseline) == nil)
+precondition(Ticks(user: 10, system: 20, idle: 60, nice: 10).percent(since: baseline) == 40)
+precondition(Ticks(user: 0, system: 0, idle: 50, nice: 0).percent(since: baseline) == 0)
+precondition(Ticks(user: 0, system: 20, idle: 0, nice: 0).percent(since: baseline) == 100)
+precondition(
+  Ticks(user: 0, system: 0, idle: 1, nice: 0).percent(
+    since: Ticks(user: UInt32.max, system: 0, idle: 0, nice: 0)) == 50)
+precondition(
+  [1, 2, 4, 0, 99].map { Pressure(level: $0) } == [
+    .normal, .warning, .critical, .unknown, .unknown,
+  ])
+var sampler = HealthSampler()
+let first = Date()
+precondition(sampler.sample(at: first, ticks: baseline, pressure: .warning).cpu == nil)
+for n in 1...25 {
+  let t = UInt32(n)
+  let sample = sampler.sample(
+    at: first.addingTimeInterval(Double(n * 3)),
+    ticks: Ticks(user: t, system: t, idle: t * 2, nice: 0), pressure: .critical)
+  precondition(
+    sample.cpu == 50 && sample.samples.count == min(n, 20) && sample.pressure == .critical)
+}
+precondition(
+  sampler.sample(at: first.addingTimeInterval(110), ticks: baseline, pressure: .normal).samples
+    .isEmpty)
+precondition(
+  sampler.sample(at: first.addingTimeInterval(113), ticks: nil, pressure: .unknown).percent == "—")
+print(
+  "PASS · normalized CPU, wraparound, pressure levels, history limit, sleep and missing readings")

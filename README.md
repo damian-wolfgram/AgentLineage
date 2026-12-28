@@ -71,6 +71,12 @@ The following examples invoke the providers and can consume usage. Run the Codex
 
 Check **History** for each label after the command finishes. A job started directly in Terminal may have no parent conversation. To verify a conversation link, launch it from that conversation. See the [setup and verification guide](docs/setup.md) for hook configuration, Codex instructions and live subagent checks.
 
+## System indicators in v0.2.1
+
+The menu bar shows the live count, system-wide CPU usage across all cores and macOS memory pressure for this Mac. **MEM ✓** means normal, **⚠** means warning, **‼** means critical and **?** means unavailable. These readings do not change job scheduling.
+
+Open the menu for a one-minute CPU chart with the newest sample on the right. Samples are taken every three seconds, kept in memory and reset after a long gap. To keep only the job count in the menu bar, disable **Show CPU and memory in menu bar** in Settings. The panel still displays both readings. Use `~/Applications/AgentLineage.app/Contents/MacOS/AgentLineage --health` for a one-second sample.
+
 ## Reading the menu
 
 - **Live** counts observed jobs and subagents. A parent and child can both appear. Processes can remain live while idle.

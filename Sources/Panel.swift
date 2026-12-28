@@ -11,6 +11,14 @@ func copyValue(_ value: String) {
   NSPasteboard.general.setString(value, forType: .string)
 }
 final class Feed: ObservableObject {
+  @Published var showHealth = (UserDefaults.standard.object(forKey: "showHealth") as? Bool) ?? true
+  {
+    didSet {
+      UserDefaults.standard.set(showHealth, forKey: "showHealth")
+      update?(warning.isEmpty ? live.count : -1)
+    }
+  }
+  @Published var health = Health()
   @Published var rows = [Run]()
   @Published var titles = [String: String]()
   @Published var warning = ""
@@ -227,12 +235,12 @@ struct Panel: View {
     }.padding(.horizontal, 3).padding(.top, 6)
   }
   var panelHeight: CGFloat {
-    if settings { return 510 }
-    if rows.isEmpty { return 324 }
-    var total = 223 + groups.count * 32 + rows.count * (history ? 81 : 68)
+    if settings { return 552 }
+    if rows.isEmpty { return 384 }
+    var total = 283 + groups.count * 32 + rows.count * (history ? 81 : 68)
     if selected != nil { total += 130 }
     if rows.count > 3 || !query.isEmpty { total += 40 }
-    return CGFloat(min(550, total))
+    return CGFloat(min(584, total))
   }
   var body: some View {
     VStack(spacing: 0) {
@@ -261,6 +269,10 @@ struct Panel: View {
         }.help("Settings")
       }.buttonStyle(.borderless).padding(17)
       Divider()
+      if !settings {
+        HealthView(health: feed.health)
+        Divider()
+      }
       if settings {
         VStack(alignment: .leading, spacing: 16) {
           Text("Preferences").font(.headline)
@@ -277,6 +289,7 @@ struct Panel: View {
             } catch { message = error.localizedDescription }
             login = SMAppService.mainApp.status == .enabled
           }
+          Toggle("Show CPU and memory in menu bar", isOn: $feed.showHealth)
           Divider()
           Text("Claude subagents").font(.headline)
           Text(

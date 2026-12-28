@@ -6,6 +6,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
   let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
   let pop = NSPopover()
   var timer: Timer?
+  var sampler = HealthSampler()
+  func tick() {
+    feed.health = sampler.sample()
+    feed.update?(feed.warning.isEmpty ? feed.live.count : -1)
+    feed.refresh()
+  }
   func applicationDidFinishLaunching(_ notification: Notification) {
     guard let button = item.button else { return }
     button.image =
@@ -20,14 +26,30 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
     let host = NSHostingController(rootView: Panel(feed: feed))
     host.sizingOptions = [.preferredContentSize, .intrinsicContentSize]
     pop.contentViewController = host
-    feed.update = { [weak button] count in
-      button?.title = count < 0 ? " !" : " \(count)"
-      button?.toolTip =
-        count < 0 ? "AgentLineage unavailable" : "AgentLineage · \(count) live jobs"
+    button.font = NSFont.monospacedDigitSystemFont(ofSize: 12, weight: .medium)
+    feed.update = { [weak button, weak feed] count in
+      guard let feed else { return }
+      let h = feed.health
+      let countLabel = count < 0 ? "!" : String(count)
+      let memory: String
+      switch h.pressure {
+      case .normal: memory = "✓"
+      case .warning: memory = "⚠︎"
+      case .critical: memory = "‼"
+      case .unknown: memory = "?"
+      }
+      let visible =
+        " " + countLabel + (feed.showHealth ? "  CPU " + h.percent + "  MEM " + memory : "")
+      if button?.title != visible { button?.title = visible }
+      let details =
+        (count < 0 ? "AgentLineage unavailable" : "AgentLineage · " + countLabel + " live jobs")
+        + " · " + h.summary
+      button?.toolTip = details
+      button?.setAccessibilityLabel(details)
     }
-    feed.refresh()
+    tick()
     timer = Timer.scheduledTimer(withTimeInterval: 3, repeats: true) { [weak self] _ in
-      self?.feed.refresh()
+      self?.tick()
     }
     timer?.tolerance = 0.5
   }
@@ -42,6 +64,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
     pop.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)
     pop.contentViewController?.view.window?.makeKey()
   }
+}
+if CommandLine.arguments.contains("--health") {
+  var sampler = HealthSampler()
+  _ = sampler.sample()
+  Thread.sleep(forTimeInterval: 1)
+  print(sampler.sample().summary)
+  exit(0)
 }
 if CommandLine.arguments.contains("--status") {
   let titles = names()
