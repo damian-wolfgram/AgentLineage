@@ -1,5 +1,35 @@
 # Release notes
 
+## v0.4.1 — Automatic Claude quota refresh
+
+AgentLineage can now refresh Claude quota automatically. One Mac checks the subscription and shares the result with a paired Mac over Tailscale.
+
+[Download for Apple silicon](https://github.com/damian-wolfgram/AgentLineage/releases/download/v0.4.1/AgentLineage-0.4.1-macOS-arm64.zip) · [Setup and verification](https://github.com/damian-wolfgram/AgentLineage/blob/v0.4.1/docs/usage.md#automatic-claude-refresh) · [Screenshots](https://github.com/damian-wolfgram/AgentLineage/blob/v0.4.1/README.md#four-tabs)
+
+### Enable automatic refresh
+
+1. Confirm that the checking Mac runs **Claude Code 2.1.358** with `claude --version`. Automatic refresh is off by default and pauses on other versions. Manual `/usage` remains available.
+2. [Install the launcher](https://github.com/damian-wolfgram/AgentLineage/blob/v0.4.1/README.md#set-up-the-launcher) and turn on **Settings → Automatically refresh Claude quota**. For two paired Macs sharing a subscription, enable the switch on both.
+3. Open **Usage** to see the latest result. The Mac that initiates SSH runs the checks. Keep it awake and running AgentLineage.
+
+### What changed
+
+- Background checks run about every five minutes. Opening Usage can request a refresh after two minutes.
+- The checking Mac validates Claude’s token and cost counters. Unavailable readings trigger longer retry intervals. Nonzero model accounting stops future automatic checks.
+- Quota checks stay out of the agent count and shared job history.
+
+### Validation
+
+All three automatic checks in a two-Mac test reported zero model turns, zero input, output and cache tokens, and $0 cost. The scheduled interval measured 300.3 seconds. Both Macs displayed matching readings. These checks use Claude’s accounting after execution. They cannot guarantee future provider behavior.
+
+### Install or upgrade
+
+The ZIP requires Apple silicon and macOS 14 or later. Download [SHA256SUMS.txt](https://github.com/damian-wolfgram/AgentLineage/releases/download/v0.4.1/SHA256SUMS.txt) alongside it and run `shasum -a 256 -c SHA256SUMS.txt`. The app is ad hoc signed and has not been notarized by Apple. If macOS blocks it, [build from source](https://github.com/damian-wolfgram/AgentLineage/blob/v0.4.1/README.md#build-from-source).
+
+Quit the menu app, replace it in `~/Applications` and reopen it. Upgrade both paired Macs. Existing launcher links, hooks and pairing settings carry over. Running agents continue independently.
+
+[Changes since v0.4.0](https://github.com/damian-wolfgram/AgentLineage/compare/v0.4.0...v0.4.1)
+
 ## v0.4.0 — Usage tracking and quota alerts
 
 AgentLineage v0.4.0 adds a Usage tab with remaining quota, reset countdowns and daily activity across paired Macs.

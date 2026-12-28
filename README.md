@@ -2,9 +2,17 @@
 
 # AgentLineage
 
-**Track Claude Code, Codex and Antigravity from the macOS menu bar.** See which conversation started each job, how much quota remains and when it resets. Use one Mac or pair several over Tailscale. Monitoring makes no model calls.
+**Track Claude Code, Codex and Antigravity from the macOS menu bar.** See which conversation started each job, how much quota remains and when it resets. Use one Mac or pair several over Tailscale.
 
-[Download v0.4.0 for Apple silicon](https://github.com/damian-wolfgram/AgentLineage/releases/download/v0.4.0/AgentLineage-0.4.0-macOS-arm64.zip) · [Install](#install) · [Build from source](#build-from-source) · [Release notes](https://github.com/damian-wolfgram/AgentLineage/releases/tag/v0.4.0)
+[Download v0.4.1 for Apple silicon](https://github.com/damian-wolfgram/AgentLineage/releases/download/v0.4.1/AgentLineage-0.4.1-macOS-arm64.zip) · [Install](#install) · [Build from source](#build-from-source) · [Release notes](https://github.com/damian-wolfgram/AgentLineage/releases/tag/v0.4.1)
+
+## Automatic Claude quota refresh
+
+**New in v0.4.1** · AgentLineage can check Claude’s remaining quota about every five minutes. Opening **Usage** can request an earlier check after two minutes. On two paired Macs, one Mac checks and shares the result over Tailscale.
+
+Automatic checks are opt-in and require **Claude Code 2.1.358** on the Mac that runs them. [Install the launcher](#set-up-the-launcher), then turn on **Settings → Automatically refresh Claude quota**. Other CLI versions can still use manual `/usage`.
+
+All three automatic checks in our two-Mac test reported zero model turns, zero tokens and $0 cost. [Set up refresh and verify the result](docs/usage.md#automatic-claude-refresh).
 
 ## Four tabs
 
@@ -13,20 +21,18 @@
 | [![Live jobs grouped by parent conversation](docs/agents.png)](docs/agents.png) | [![Per-Mac CPU charts, memory pressure and sync age](docs/macs.png)](docs/macs.png) |
 | [Set up providers](docs/setup.md) and filter live jobs or history by project, provider and conversation. | [Pair Macs](docs/fleet.md) and check each machine’s load and connection. |
 | **Usage** | **Settings** |
-| [![Remaining quota, reset countdowns and daily activity](docs/usage.png)](docs/usage.png) | [![Health, connectivity and quota notification controls](docs/settings.png)](docs/settings.png) |
+| [![Claude refresh status, remaining quota, reset countdowns and activity](docs/usage.png)](docs/usage.png) | [![Automatic Claude quota refresh enabled alongside notification controls](docs/settings.png)](docs/settings.png) |
 | [Set up usage tracking](docs/usage.md) and see today’s counts alongside provider limits. | [Configure notifications](docs/usage.md#alerts) on each Mac where you want banners. |
 
 *Screenshots use sample data. Select an image to view it at full size.*
 
 ## Usage tracking
 
-**Local v0.4.1 preview** · [Automatic Claude quota refresh](docs/usage.md#automatic-claude-refresh-in-v041) is available in this source build. The published v0.4.0 download still uses manual Claude refresh.
-
 Open **Usage** to see the most recent provider readings. On paired Macs, **All Macs** combines local activity and shows a shared quota once when the account and window match.
 
 | Provider | Today | Remaining quota |
 | --- | --- | --- |
-| Claude Code | Responses and tokens by model | Run `/usage` in Claude Code to refresh the five-hour, weekly and available model-specific limits. |
+| Claude Code | Responses and tokens by model | Use automatic refresh or run `/usage` for five-hour, weekly and available model-specific limits. |
 | Codex | Token reports and tokens by model | The Codex app server supplies rate-limit windows and reset times. |
 | Antigravity | Conversations modified today | The CLI supplies Gemini group quotas. It does not supply per-model token totals here. |
 
@@ -67,18 +73,18 @@ Requires macOS 14 or later. Choose the download or source build, then set up the
 
 ### Apple silicon download
 
-1. Download the [Mac ZIP](https://github.com/damian-wolfgram/AgentLineage/releases/download/v0.4.0/AgentLineage-0.4.0-macOS-arm64.zip) and expand it in Finder.
+1. Download the [Mac ZIP](https://github.com/damian-wolfgram/AgentLineage/releases/download/v0.4.1/AgentLineage-0.4.1-macOS-arm64.zip) and expand it in Finder.
 2. Move `AgentLineage.app` to the Applications folder in your home directory (`~/Applications`). Create the folder if needed.
 3. Open the app. Look for the connected dots, job count and system readings in the menu bar.
 
-The app is ad hoc signed and has not been notarized by Apple. If macOS blocks it, build from source below. The [release](https://github.com/damian-wolfgram/AgentLineage/releases/tag/v0.4.0) includes a SHA-256 checksum. Download [SHA256SUMS.txt](https://github.com/damian-wolfgram/AgentLineage/releases/download/v0.4.0/SHA256SUMS.txt) alongside the ZIP and run `shasum -a 256 -c SHA256SUMS.txt` in that folder.
+The app is ad hoc signed and has not been notarized by Apple. If macOS blocks it, build from source below. The [release](https://github.com/damian-wolfgram/AgentLineage/releases/tag/v0.4.1) includes a SHA-256 checksum. Download [SHA256SUMS.txt](https://github.com/damian-wolfgram/AgentLineage/releases/download/v0.4.1/SHA256SUMS.txt) alongside the ZIP and run `shasum -a 256 -c SHA256SUMS.txt` in that folder.
 
 ### Build from source
 
 Use a recent Swift toolchain and the macOS SDK. The build targets the architecture of your Mac. Run these commands from a local folder outside cloud storage.
 
 ```sh
-git clone --branch v0.4.0 --depth 1 https://github.com/damian-wolfgram/AgentLineage.git
+git clone --branch v0.4.1 --depth 1 https://github.com/damian-wolfgram/AgentLineage.git
 cd AgentLineage
 ./test.sh
 ./build.sh

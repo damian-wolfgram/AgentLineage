@@ -1,6 +1,6 @@
 # Monitor paired Macs
 
-[Install AgentLineage v0.4.0](../README.md#install) under `~/Applications` on both Macs. Leave both menu apps running. Each Mac scans its own jobs. A single SSH connection over Tailscale exchanges both snapshots about every five seconds. Pairing is optional. There is no AgentLineage listener or cloud account.
+[Install AgentLineage v0.4.1](../README.md#install) under `~/Applications` on both Macs. Leave both menu apps running. Each Mac scans its own jobs. A single SSH connection over Tailscale exchanges both snapshots about every five seconds. Pairing is optional. There is no AgentLineage listener or cloud account.
 
 ## Pair two Macs
 
@@ -46,6 +46,10 @@ plutil -lint "$HOME/Library/Application Support/AgentLineage/Fleet/pairing.json"
 ```
 
 Expect **Sharing** and two **Online** rows with recent ages. If the app says **Not paired**, check the filename, JSON syntax, distinct IDs and Tailscale IPs. If you see **Pending**, verify the SSH command above, the installation path on the receiving Mac and the sharing toggle on both Macs. **Unresolved** means the viewing Mac lacks a local Codex title for that ID.
+
+## Shared Claude quota
+
+For two Macs on the same Claude subscription, [enable automatic refresh](usage.md#automatic-claude-refresh) on both. The initiating Mac runs the quota command and the receiving Mac displays its result in **Usage → All Macs**. If the initiating Mac goes offline, the receiver waits for it to reconnect.
 
 ## What appears
 

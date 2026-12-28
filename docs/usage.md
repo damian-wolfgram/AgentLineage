@@ -1,5 +1,7 @@
 # Usage tracking and notifications
 
+[Automatic Claude refresh](#automatic-claude-refresh) · [Check each provider](#check-each-provider) · [Alerts](#alerts)
+
 ## Set up tracking
 
 1. [Install AgentLineage](../README.md#install) on each Mac you monitor. Local usage tracking starts automatically. Daily activity counts work without the launcher. Install the launcher for automatic Claude quota checks.
@@ -11,17 +13,48 @@ On paired Macs, choose **Usage → All Macs** for the combined view. The selecto
 
 <img src="usage.png" width="390" alt="Sample quota windows, progress bars and daily model activity">
 
-## Automatic Claude refresh in v0.4.1
+## Automatic Claude refresh
 
-1. Sign in to Claude Code with a subscription that exposes the structured [usage report](https://code.claude.com/docs/en/agent-sdk/typescript#sdkusagereport). This build has been validated with Claude Code **2.1.358**. Confirm the version with `claude --version`.
-2. Check that [the launcher](../README.md#set-up-the-launcher) is installed at `~/.local/bin/agentlineage`. In **Settings**, turn on **Automatically refresh Claude quota**. New installations start with automatic checks off.
-3. For two paired Macs sharing a subscription, enable the setting on both. The Mac with the outbound SSH alias performs the check. The other Mac receives the snapshot and can request an early refresh when you open Usage. Choose **All Macs** to see the shared reading. Keep the initiating Mac awake and AgentLineage running. A disconnected receiver does not start a second poller.
+Automatic checks start **off**. This release runs them only with **Claude Code 2.1.358**. If your CLI version differs, skip automatic setup and use the [manual check](#check-each-provider).
 
-The app runs the built-in `/usage` command in safe mode with tools disabled and session persistence off. This contacts the provider for subscription data. The check runs about every five minutes. Opening Usage can refresh a reading after two minutes. Reopening it sooner does not trigger another check. Pausing sharing stops snapshot exchange. Disable automatic refresh on the initiating Mac to stop its local checks.
+### Set up the checking Mac
 
-A verified check requires zero model turns, input, output and cache tokens, zero reported cost and API duration, empty model ledgers and a newly updated local quota cache. AgentLineage keeps the launcher record locally and excludes it from agent counts and shared job history. The command stream is discarded. Check the last result with `~/Applications/AgentLineage.app/Contents/MacOS/AgentLineage --claude-refresh-status` on the initiating Mac. The receiving Mac can show zero local checks while displaying the shared quota.
+1. Sign in to Claude Code with a subscription that provides a structured [usage report](https://code.claude.com/docs/en/agent-sdk/typescript#sdkusagereport). On a paired setup, use the Mac that initiates the SSH connection.
+2. [Install the launcher](../README.md#set-up-the-launcher). Check the CLI version and the launcher link in Terminal.
 
-Unavailable readings back off from five minutes to one hour. An untested Claude version pauses automatic quota commands. Nonzero model accounting stops further checks. The safeguard evaluates reported usage after execution. It cannot undo a charge if a provider changes behavior. If refresh pauses, use the manual check below. Readings older than 15 minutes stop triggering alerts.
+   ```sh
+   claude --version
+   ls -l ~/.local/bin/agentlineage
+   ```
+
+3. In the menu app, open **Settings** and turn on **Automatically refresh Claude quota**. On two Macs sharing one subscription, enable this on both. Leave the initiating Mac awake with AgentLineage running.
+4. Open **Usage** and select **All Macs** if paired. Look for the refresh status under Claude. The checking Mac shows the last check’s token status. The receiver shows **Shared by paired Mac**.
+
+<img src="settings.png" width="390" alt="Automatically refresh Claude quota enabled beneath the notification thresholds">
+
+### Timing and sharing
+
+AgentLineage runs Claude Code’s built-in `/usage` command in safe mode with tools disabled and session persistence off. It contacts the provider for subscription data. Background checks run about every five minutes. Opening Usage on either Mac can request an earlier check if two minutes have elapsed since the last attempt.
+
+The receiving Mac does not take over when disconnected. Pausing sharing stops the exchange of snapshots. To stop local checks, turn off automatic refresh on the initiating Mac. The launcher keeps a local record of each check. AgentLineage excludes these records from agent counts and shared job history and discards the command output after validation.
+
+### Verify the result
+
+Run this on the checking Mac after the first refresh.
+
+```sh
+~/Applications/AgentLineage.app/Contents/MacOS/AgentLineage --claude-refresh-status
+```
+
+| Status | Meaning and next step |
+| --- | --- |
+| `verified` | Claude reported zero model turns, zero input, output and cache tokens, zero model API duration and zero cost. Both model usage records were empty and the local quota cache updated. |
+| `none` | No completed check on this Mac. This is expected on a receiving Mac. Check **All Macs** for shared readings. |
+| `unsupported` | Check the exact Claude Code version and launcher path. Automatic checks pause on untested versions. |
+| `unavailable` | No usable fresh report. Check sign-in and connectivity. Retries back off from five minutes to one hour. |
+| `unsafe` | The accounting check failed. Automatic checks stop. Use manual verification and investigate the CLI response. |
+
+Validation happens after the command returns. It checks Claude’s reported usage and cannot reverse a charge if provider behavior changes. Readings older than 15 minutes stop triggering quota alerts.
 
 ## Check each provider
 
@@ -47,7 +80,7 @@ Codex and Antigravity refresh roughly every five minutes. Claude uses the latest
 2. Choose **Allow** when macOS prompts you. If banners do not appear, open **System Settings → Notifications → AgentLineage**, turn on **Allow Notifications**, enable **Desktop** and choose a temporary banner style. Check Focus and screen sharing if banners are still hidden.
 3. For CPU, memory pressure and connection alerts, open **Settings → Notifications on this Mac**. [See health and connection rules](fleet.md#notifications).
 
-<img src="settings.png" width="390" alt="Example notification settings with all three quota thresholds enabled">
+[View the notification controls](settings.png)
 
 Each Mac has its own settings. On the first fresh reading at or below a threshold, the app sends the lowest threshold reached and marks all crossed levels for that window. It rearms when the reset time advances. Enable notifications on just one viewer if you prefer one banner per event.
 
