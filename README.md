@@ -2,7 +2,9 @@
 
 # AgentLineage
 
-**Track Claude Code, Codex and Antigravity from the Mac menu bar.** See how many jobs are running, which conversation started each one, and whether your Mac has room for more work. Monitoring runs locally and makes no model calls.
+**Track Claude Code, Codex and Antigravity from the Mac menu bar.** See how many jobs are running, which conversation started each one, and whether your Mac has room for more work. Monitoring makes no model calls.
+
+**v0.3 local build** — [Pair Macs over Tailscale and configure notifications](docs/fleet.md). The public download below is still v0.2.1.
 
 [Download v0.2.1 for Apple silicon](https://github.com/damian-wolfgram/AgentLineage/releases/download/v0.2.1/AgentLineage-0.2.1-macOS-arm64.zip) · [Build from source](#build-from-source) · [Provider setup](#provider-setup) · [Release notes](https://github.com/damian-wolfgram/AgentLineage/releases/tag/v0.2.1)
 
@@ -15,7 +17,7 @@
 
 ## CPU and memory pressure
 
-The CPU percentage covers all cores on this Mac. The chart shows up to one minute of activity, with a new sample every three seconds and the latest on the right. Samples stay in memory and reset after a long gap.
+The CPU percentage covers all cores on this Mac. The chart shows up to one minute of activity, with a new sample every three seconds and the latest on the right. The chart resets after a long gap. Paired Macs cache the most recent shared samples.
 
 | Menu bar | macOS memory pressure |
 | --- | --- |
@@ -93,12 +95,12 @@ Check **History** for each label after the command finishes. A job started direc
 - **Codex ↗** asks your desktop client to open the conversation. Use **Copy thread ID** if the client cannot navigate there.
 - **Reveal report** becomes available when a registered report exists. For example, `~/.local/bin/agentlineage "Review navigation" review.md -- -p < brief.md > review.md` links the output file written by your shell.
 
-Remote jobs, unsupported internal agents and short unregistered jobs may be missing. Folder matches are marked inferred. [How tracking works](docs/tracking.md) explains the evidence and limits for each provider.
+Jobs on unpaired Macs, unsupported internal agents and short unregistered jobs may be missing. Folder matches are marked inferred. [How tracking works](docs/tracking.md) explains the evidence and limits for each provider.
 
 ## Privacy and removal
 
 AgentLineage stores local records under `~/Library/Application Support/AgentLineage/Runs`. They can include task labels, paths, provider and model names, process details, IDs and timestamps. The monitor does not archive prompt bodies or replies. Use non-sensitive labels and redact screenshots and status output before sharing.
 
-To uninstall, disable Open at Login, remove the AgentLineage hook entries and any launch instructions you added, then quit the app. Remove its launcher symlink and move the app to Trash. Delete the Runs folder separately if you want to discard local history.
+To uninstall, disable Open at Login, remove the AgentLineage hook entries and any launch instructions you added, then quit the app. Remove its launcher symlink and move the app to Trash. Delete the Fleet and Runs folders separately if you want to discard local history.
 
 [Contributing](CONTRIBUTING.md) · [MIT license](LICENSE) · Independent project by [Damian Wolfgram](https://github.com/damian-wolfgram)

@@ -174,3 +174,56 @@ precondition(
   sampler.sample(at: first.addingTimeInterval(113), ticks: nil, pressure: .unknown).percent == "—")
 print(
   "PASS · normalized CPU, wraparound, pressure levels, history limit, sleep and missing readings")
+
+do {
+  let a = Device(id: "first", name: "First", ip: "100.64.0.1")
+  let b = Device(id: "second", name: "Second", ip: "100.127.255.1")
+  let pair = Pairing(local: a, peers: [b])
+  precondition(a.validDevice && b.validDevice)
+  precondition(!Device(id: "../bad", name: "x", ip: "100.64.0.1").validDevice)
+  precondition(!Device(id: "peer", name: "x", ip: "100.128.0.1").validDevice)
+  precondition(
+    !Device(id: "peer", name: "x", ip: "100.64.0.1", alias: "-oProxyCommand").validDevice)
+  precondition(pair.accepts(b, connection: "100.127.255.1 2413 100.64.0.1 22"))
+  precondition(!pair.accepts(b, connection: "192.168.1.1 2413 100.64.0.1 22"))
+  let thread = UUID().uuidString.lowercased()
+  var first = Run(
+    pid: 12, birth: 1, start: 1, thread: thread, label: "Review", path: "/private/secret/repo",
+    model: "secret", report: "secret", tracked: true)
+  first.provider = .codex
+  var child = Run(
+    pid: 13, birth: 2, start: 2, thread: thread, label: "secret", path: "/private/secret/repo",
+    tracked: false)
+  child.parentID = first.id
+  child.childID = "secret"
+  var done = first
+  done.id = UUID().uuidString
+  done.end = 5
+  let h = Health(cpu: 95, pressure: .critical, samples: [89, 95])
+  let s = Snapshot(b, h, [first, child, done], at: 10)
+  let bytes = try JSONEncoder().encode(s)
+  precondition(!String(decoding: bytes, as: UTF8.self).contains("secret"))
+  precondition(Snapshot.decode(bytes, a) == nil && Snapshot.decode(bytes, b) != nil)
+  let shared = s.rows(b, at: 12)
+  precondition(
+    shared.count == 3 && shared[1].parentLabel == "Review" && shared[1].group == thread
+      && shared[1].path.isEmpty && shared[0].id != first.id)
+  precondition(s.rows(b, at: 27).count == 1 && s.rows(b, at: 604810).isEmpty)
+  precondition(Snapshot.decode(Data(repeating: 1, count: 1_048_577), b) == nil)
+  var state = AlertState()
+  let rule = AlertPolicy(cpu: true, memory: true, offline: true, threshold: 90, seconds: 15)
+  precondition(state.check(h, rule, 0) == ["Critical memory pressure"])
+  precondition(state.check(h, rule, 14).isEmpty)
+  precondition(state.check(h, rule, 15).count == 1 && state.check(h, rule, 20).isEmpty)
+  precondition(
+    state.check(nil, rule, 30).isEmpty && state.check(nil, rule, 60) == ["Connection lost"])
+  precondition(state.check(h, rule, 65) == ["Back online"])
+  precondition(state.check(Health(cpu: 80, pressure: .normal), rule, 66).isEmpty)
+  precondition(state.check(h, rule, 67).count == 1 && state.check(h, rule, 100).isEmpty)
+  precondition(state.check(h, rule, 115).count == 1)
+  var quiet = AlertState()
+  precondition(quiet.check(h, AlertPolicy(), 0).isEmpty)
+  print(
+    "PASS · peer identities, frame bounds, redaction, lineage, offline expiry, alert delay, recovery and deduplication"
+  )
+}

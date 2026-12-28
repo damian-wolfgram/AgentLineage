@@ -18,6 +18,26 @@ final class Feed: ObservableObject {
       update?(warning.isEmpty ? live.count : -1)
     }
   }
+  var pair = Pairing.load()
+  var localRows = [Run]()
+  var lastWrite: Double = 0
+  var alerts = [String: AlertState]()
+  @Published var remote = [Machine]()
+  @Published var paused = false
+  @Published var notice = ""
+  @Published var syncError = ""
+  @Published var policy =
+    (try? JSONDecoder().decode(
+      AlertPolicy.self, from: UserDefaults.standard.data(forKey: "alerts") ?? Data()))
+    ?? AlertPolicy()
+  {
+    didSet {
+      guard policy != oldValue else { return }
+      UserDefaults.standard.set(try? JSONEncoder().encode(policy), forKey: "alerts")
+      alerts.removeAll()
+      authorize()
+    }
+  }
   @Published var health = Health()
   @Published var rows = [Run]()
   @Published var titles = [String: String]()
@@ -40,7 +60,8 @@ final class Feed: ObservableObject {
         if self.titles != titles { self.titles = titles }
         switch data {
         case .success(let list):
-          if self.rows != list { self.rows = list }
+          self.localRows = list
+          self.synchronize()
           if !self.warning.isEmpty { self.warning = "" }
           self.update?(self.live.count)
         case .failure:
@@ -104,8 +125,11 @@ struct Job: View {
         Text(run.evidence).font(.caption.weight(.medium))
         if let label = run.parentLabel { Text("Parent · " + label).font(.caption) }
         if run.pid > 0 {
-          Text("PID " + String(run.pid) + "  ·  " + (run.model ?? "Model unspecified"))
-            .textSelection(.enabled)
+          Text(
+            "PID " + String(run.pid) + "  ·  "
+              + (run.model ?? (run.path.isEmpty ? "Remote" : "Model unspecified"))
+          )
+          .textSelection(.enabled)
         }
         if run.origin?.contains(" job:") != true,
           let value = run.origin?.split(separator: ":").last, let id = valid(String(value))
@@ -120,8 +144,10 @@ struct Job: View {
           .middle
         ).textSelection(.enabled)
         HStack {
-          Button("Folder") { NSWorkspace.shared.open(URL(fileURLWithPath: run.path)) }.disabled(
-            !fm.fileExists(atPath: run.path))
+          if !run.path.isEmpty {
+            Button("Folder") { NSWorkspace.shared.open(URL(fileURLWithPath: run.path)) }.disabled(
+              !fm.fileExists(atPath: run.path))
+          }
           if let report = run.report {
             Button("Reveal report") {
               NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: report)])
@@ -147,11 +173,16 @@ struct Panel: View {
   @LocalState private var provider = ""
   @LocalState private var project = ""
   @LocalState private var conversation = ""
+  @LocalState private var machine = ""
+  func groupID(_ run: Run) -> String { feed.machine(run) + "|" + run.group }
+  func scoped(_ values: [Run]) -> [Run] {
+    values.filter { machine.isEmpty || feed.machine($0) == machine }
+  }
   var filtered: Bool {
     !provider.isEmpty || !project.isEmpty || !conversation.isEmpty || !query.isEmpty
   }
   var rows: [Run] {
-    (history ? feed.history : feed.live).filter { r in
+    scoped(history ? feed.history : feed.live).filter { r in
       r.matches(provider, project, conversation)
         && (query.isEmpty
           || [
@@ -162,7 +193,9 @@ struct Panel: View {
   }
   var groups: [String] {
     var seen = Set<String>()
-    return rows.map { $0.group }.filter { seen.insert($0).inserted }
+    return rows.sorted { feed.machine($0) < feed.machine($1) }.map { groupID($0) }.filter {
+      seen.insert($0).inserted
+    }
   }
   func reset() {
     provider = ""
@@ -211,15 +244,20 @@ struct Panel: View {
     }.lineLimit(1).menuStyle(.borderedButton).controlSize(.small).padding(.horizontal, 16).padding(
       .top, 10)
   }
-  func heading(_ key: String) -> some View {
-    HStack(spacing: 7) {
+  func heading(_ group: String) -> some View {
+    let key = String(group.drop(while: { $0 != "|" }).dropFirst())
+    let device = feed.machines.first { group.hasPrefix($0.id + "|") }
+    return HStack(spacing: 7) {
       Image(systemName: key.isEmpty ? "link.badge.plus" : "bubble.left.and.bubble.right")
         .foregroundStyle(.secondary)
       Text(
         groupName(key, feed.titles)
       ).font(.callout.weight(.semibold)).lineLimit(1)
       Spacer(minLength: 4)
-      if valid(key) != nil {
+      if let device {
+        Text(device.device.name).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+      }
+      if valid(key) != nil && (device?.id == feed.pair?.local.id || feed.titles[key] != nil) {
         Button {
           if !NSWorkspace.shared.open(link(key)) {
             copyValue(key)
@@ -235,7 +273,9 @@ struct Panel: View {
     }.padding(.horizontal, 3).padding(.top, 6)
   }
   var panelHeight: CGFloat {
-    if settings { return 552 }
+    if settings || feed.pair != nil {
+      return min(646, (NSScreen.main?.visibleFrame.height ?? 720) - 55)
+    }
     if rows.isEmpty { return 384 }
     var total = 283 + groups.count * 32 + rows.count * (history ? 81 : 68)
     if selected != nil { total += 130 }
@@ -270,55 +310,63 @@ struct Panel: View {
       }.buttonStyle(.borderless).padding(17)
       Divider()
       if !settings {
-        HealthView(health: feed.health)
+        if feed.pair != nil {
+          FleetView(feed: feed, machine: $machine)
+        } else {
+          HealthView(health: feed.health)
+        }
         Divider()
       }
       if settings {
-        VStack(alignment: .leading, spacing: 16) {
-          Text("Preferences").font(.headline)
-          Toggle("Open at login", isOn: $login).onChange(of: login) { _, value in
-            do {
-              if value {
-                try SMAppService.mainApp.register()
-              } else {
-                try SMAppService.mainApp.unregister()
-              }
-              if SMAppService.mainApp.status == .requiresApproval {
-                SMAppService.openSystemSettingsLoginItems()
-              }
-            } catch { message = error.localizedDescription }
-            login = SMAppService.mainApp.status == .enabled
-          }
-          Toggle("Show CPU and memory in menu bar", isOn: $feed.showHealth)
-          Divider()
-          Text("Claude subagents").font(.headline)
-          Text(
-            "Optional hooks show individual Claude subagents. Merge the example into your Claude settings to enable them."
-          ).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-          Button("Copy hook configuration") {
-            if let url = Bundle.main.url(forResource: "claude-hooks", withExtension: "json"),
-              let config = try? String(contentsOf: url, encoding: .utf8)
-            {
-              copyValue(config)
-              message = "Copied. Merge the hooks into ~/.claude/settings.json."
+        ScrollView {
+          VStack(alignment: .leading, spacing: 16) {
+            Text("Preferences").font(.headline)
+            Toggle("Open at login", isOn: $login).onChange(of: login) { _, value in
+              do {
+                if value {
+                  try SMAppService.mainApp.register()
+                } else {
+                  try SMAppService.mainApp.unregister()
+                }
+                if SMAppService.mainApp.status == .requiresApproval {
+                  SMAppService.openSystemSettingsLoginItems()
+                }
+              } catch { message = error.localizedDescription }
+              login = SMAppService.mainApp.status == .enabled
             }
-          }
-          Divider()
-          Text("Local history").font(.headline)
-          Text(
-            "Keeps seven days of task labels, paths, process details and thread IDs on this Mac. Prompts and responses are never recorded by AgentLineage."
-          ).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-          Button("Show records in Finder") { NSWorkspace.shared.open(directory) }
-          Divider()
-          Text(
-            "Counts live Claude, Codex and Antigravity jobs and observed subagents. Unregistered jobs use folder labels. Native Antigravity activity is estimated. Ended means the exit code was unavailable."
-          ).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-          Spacer()
-        }.frame(maxWidth: .infinity, alignment: .leading).padding(20)
+            Toggle("Show CPU and memory in menu bar", isOn: $feed.showHealth)
+            Divider()
+            AlertView(feed: feed)
+            Divider()
+            Text("Claude subagents").font(.headline)
+            Text(
+              "Optional hooks show individual Claude subagents. Merge the example into your Claude settings to enable them."
+            ).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            Button("Copy hook configuration") {
+              if let url = Bundle.main.url(forResource: "claude-hooks", withExtension: "json"),
+                let config = try? String(contentsOf: url, encoding: .utf8)
+              {
+                copyValue(config)
+                message = "Copied. Merge the hooks into ~/.claude/settings.json."
+              }
+            }
+            Divider()
+            Text("Local history").font(.headline)
+            Text(
+              "Keeps seven days of task labels, paths, process details and thread IDs on this Mac. Prompts and responses are never recorded by AgentLineage."
+            ).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            Button("Show records in Finder") { NSWorkspace.shared.open(directory) }
+            Divider()
+            Text(
+              "Counts live Claude, Codex and Antigravity jobs and observed subagents. Unregistered jobs use folder labels. Native Antigravity activity is estimated. Ended means the exit code was unavailable."
+            ).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            Spacer()
+          }.frame(maxWidth: .infinity, alignment: .leading).padding(20)
+        }
       } else {
         Picker("", selection: $history) {
-          Text("Live  \(feed.live.count)").tag(false)
-          Text("History  \(feed.history.count)").tag(true)
+          Text("Live  \(scoped(feed.live).count)").tag(false)
+          Text("History  \(scoped(feed.history).count)").tag(true)
         }.labelsHidden().pickerStyle(.segmented).padding(.horizontal, 16).padding(.top, 15)
           .onChange(of: history) { _, _ in
             query = ""
@@ -336,7 +384,7 @@ struct Panel: View {
               .font(.system(size: 31, weight: .light)).foregroundStyle(.secondary)
             Text(
               filtered
-                ? "No matches" : history ? "No recent jobs" : "No headless jobs running"
+                ? "No matches" : history ? "No recent jobs" : "No live jobs reported"
             ).font(.headline)
             Text(
               filtered
@@ -345,7 +393,7 @@ struct Panel: View {
                   ? "Finished jobs will appear here for seven days."
                   : "New headless jobs appear here automatically."
             ).foregroundStyle(.secondary).font(.callout)
-            if !history && !filtered, let last = feed.history.first {
+            if !history && !filtered, let last = scoped(feed.history).first {
               Button("View latest · " + last.label) { history = true }.buttonStyle(.link).lineLimit(
                 1
               ).padding(.top, 6)
@@ -356,7 +404,7 @@ struct Panel: View {
             LazyVStack(spacing: 8) {
               ForEach(groups, id: \.self) { key in
                 heading(key)
-                ForEach(rows.filter { $0.group == key }) { row in
+                ForEach(rows.filter { groupID($0) == key }) { row in
                   Job(run: row, now: feed.now.timeIntervalSince1970, selected: $selected)
                 }
               }
@@ -364,6 +412,7 @@ struct Panel: View {
           }
         }
       }
+      if !feed.syncError.isEmpty { Text(feed.syncError).foregroundStyle(.orange) }
       if !feed.warning.isEmpty || !message.isEmpty {
         Text(feed.warning.isEmpty ? message : feed.warning).font(.caption).foregroundStyle(.orange)
           .padding(8).onTapGesture { message = "" }
@@ -371,7 +420,10 @@ struct Panel: View {
       Divider()
       HStack {
         Circle().fill(feed.warning.isEmpty ? green : .orange).frame(width: 6, height: 6)
-        Text("Local  ·  " + feed.now.formatted(date: .omitted, time: .standard)).monospacedDigit()
+        Text(
+          (feed.pair == nil ? "Local  ·  " : "Updated  ·  ")
+            + feed.now.formatted(date: .omitted, time: .standard)
+        ).monospacedDigit()
         Spacer()
         Button("Quit AgentLineage") { NSApp.terminate(nil) }.buttonStyle(.plain)
       }.font(.caption).foregroundStyle(.secondary).padding(.horizontal, 18).padding(.vertical, 12)

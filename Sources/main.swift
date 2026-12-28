@@ -29,7 +29,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
     button.font = NSFont.monospacedDigitSystemFont(ofSize: 12, weight: .medium)
     feed.update = { [weak button, weak feed] count in
       guard let feed else { return }
-      let h = feed.health
+      let h = feed.summary
       let countLabel = count < 0 ? "!" : String(count)
       let memory: String
       switch h.pressure {
@@ -44,9 +44,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
       let details =
         (count < 0 ? "AgentLineage unavailable" : "AgentLineage · " + countLabel + " live jobs")
         + " · " + h.summary
-      button?.toolTip = details
+      button?.toolTip =
+        feed.pair == nil ? details : feed.machines.map { $0.detail }.joined(separator: "\n")
       button?.setAccessibilityLabel(details)
     }
+    feed.pair?.start()
     tick()
     timer = Timer.scheduledTimer(withTimeInterval: 3, repeats: true) { [weak self] _ in
       self?.tick()
@@ -64,6 +66,39 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
     pop.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)
     pop.contentViewController?.view.window?.makeKey()
   }
+}
+signal(SIGPIPE, SIG_IGN)
+if CommandLine.arguments.dropFirst().first == "--exchange" {
+  guard CommandLine.arguments.count == 3, let pair = Pairing.load() else { exit(2) }
+  do {
+    try pair.respond(CommandLine.arguments[2])
+    exit(0)
+  } catch { exit(1) }
+}
+if CommandLine.arguments.contains("--fleet") {
+  guard let pair = Pairing.load() else {
+    print("Not paired")
+    exit(1)
+  }
+  let now = Date().timeIntervalSince1970
+  let titles = names()
+  print(pair.enabled ? "Sharing" : "Paused")
+  for d in [pair.local] + pair.peers {
+    guard let s = Snapshot.read(d) else {
+      print(d.id, "Pending")
+      continue
+    }
+    let live = s.rows(d, at: now).filter { $0.live }
+    print(
+      d.id, s.fresh(now) ? "Online" : "Offline", "age", Int(now - s.time), "live", live.count,
+      "history", s.jobs.filter { $0.end != nil }.count, s.health.summary)
+    for r in live {
+      print(
+        r.pid, r.engine.rawValue, String(r.group.prefix(8)),
+        titles[r.group] != nil ? "indexed" : "unresolved")
+    }
+  }
+  exit(0)
 }
 if CommandLine.arguments.contains("--health") {
   var sampler = HealthSampler()

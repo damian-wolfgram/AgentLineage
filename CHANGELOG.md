@@ -1,5 +1,12 @@
 # Release notes
 
+## v0.3.0 — Paired Macs (unpublished)
+
+- Monitor directly paired Macs in one menu with per-machine health, sync age, live jobs and recent history.
+- Use an existing trusted SSH connection over Tailscale. Pause sharing from Settings. Offline peers leave the live count automatically.
+- Opt into sustained CPU, critical pressure and connectivity notifications separately on each viewer.
+- [Pairing, shared fields and alert settings](docs/fleet.md)
+
 ## v0.2.1 — CPU and memory pressure
 
 AgentLineage now shows how busy your Mac is alongside the number of active agents. Open the menu to see the last minute of CPU activity while you check jobs from Claude Code, Codex and Antigravity.

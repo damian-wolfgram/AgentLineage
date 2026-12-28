@@ -1,0 +1,41 @@
+# Monitor paired Macs
+
+Install the v0.3 build under `~/Applications` on both Macs. Leave both menu apps running. Each Mac scans its own jobs. A single SSH connection over Tailscale exchanges both snapshots about every five seconds. Pairing is optional. There is no AgentLineage listener or cloud account.
+
+## Pair two Macs
+
+Use two trusted accounts with existing SSH access over Tailscale. The initiating Mac needs a working SSH alias for the other Mac with a verified host key and noninteractive authentication. AgentLineage uses the existing SSH account and its permissions. It does not install keys or enable Remote Login.
+
+1. Confirm that `ssh -o BatchMode=yes -o StrictHostKeyChecking=yes studio 'echo "$SSH_CONNECTION"'` works on the initiating Mac. Replace `studio` with your SSH alias. The first and third values must be the two Macs’ Tailscale IPv4 addresses. Use an alias that connects directly without a jump host, remote command or proxy.
+2. On each Mac run `mkdir -m 700 -p "$HOME/Library/Application Support/AgentLineage/Fleet"`. In that directory create `pairing.json` with the matching example below. Replace both sample addresses, names and the SSH alias. Keep IDs consistent on both Macs. Use only letters, numbers, hyphens and underscores in IDs and aliases, starting with a letter or number.
+3. Restart the two menu apps. Check **All Macs** on each or run `~/Applications/AgentLineage.app/Contents/MacOS/AgentLineage --fleet`. Look for two fresh readings. Additional peers can be added to the array. Configure one initiator per pair. Snapshots only cover direct peers.
+
+### Initiating Mac
+
+```json
+{
+  "local": {"id":"laptop","name":"Laptop","ip":"100.100.10.1"},
+  "peers": [{"id":"studio","name":"Studio","ip":"100.100.10.2","alias":"studio"}]
+}
+```
+
+### Receiving Mac
+
+```json
+{
+  "local": {"id":"studio","name":"Studio","ip":"100.100.10.2"},
+  "peers": [{"id":"laptop","name":"Laptop","ip":"100.100.10.1"}]
+}
+```
+
+## What appears
+
+The menu reports the combined live count, highest CPU percentage and most severe known memory pressure among online Macs. Those peaks can come from different Macs. The machine selector filters the panel. After 16 seconds without fresh data, a peer's jobs leave the live count. Check both clocks, the pairing file, Tailscale, SSH and sharing settings if a Mac stays offline. The app retries automatically.
+
+Each snapshot includes health samples, active jobs and up to 200 recent finished jobs. Shared fields include provider, launcher label, project basename, process and session IDs, parent references, timing and status. Use non-sensitive labels and folder names. Prompts, responses, report paths, absolute working paths and Codex titles stay local. The viewer resolves Codex IDs against its own index and shows a short ID when the title is unavailable. Remote rows cannot open local folders or reports.
+
+**Settings → Share with paired Macs over Tailscale** pauses or resumes exchange on that Mac. The last snapshots remain in the Fleet folder. To unpair, quit the menu apps, remove the matching entries on both sides and delete the corresponding cached snapshots. Remove the entire Fleet directory to discard all pairings and snapshot data. This leaves the local Runs directory intact.
+
+## Notifications
+
+Open Settings on the Mac where you want notifications. Each option starts off. Allow notifications in macOS when prompted. Choose a CPU threshold from 70–100% and a duration from 15 seconds to five minutes. A sustained CPU alert rearms after a drop of five percentage points below the threshold. Critical memory alerts rearm after pressure returns to Warning or Normal. Optional connectivity alerts fire after 30 seconds offline and again on recovery. Settings apply independently on each viewing Mac.
