@@ -1,6 +1,6 @@
 # Monitor paired Macs
 
-[Install AgentLineage v0.5.1](../README.md#install) under `~/Applications` on both Macs. Leave both menu apps running. Each Mac scans its own jobs. A single SSH connection over Tailscale exchanges both snapshots about every five seconds. Pairing is optional. [Configure automatic updates on both Macs](updates.md#on-paired-macs). There is no AgentLineage listener or cloud account.
+[Install AgentLineage v0.5.2](../README.md#install) under `~/Applications` on both Macs. Leave both menu apps running. Each Mac scans its own jobs. A single SSH connection over Tailscale exchanges both snapshots about every five seconds. Pairing is optional. [Configure automatic updates on both Macs](updates.md#on-paired-macs). There is no AgentLineage listener or cloud account.
 
 ## Pair two Macs
 
@@ -55,7 +55,9 @@ For two Macs on the same Claude subscription, [enable automatic refresh](usage.m
 
 The menu reports the combined live count, highest CPU percentage and most severe known memory pressure among online Macs. Those peaks can come from different Macs. The machine selector filters the panel. After 16 seconds without fresh data, a peer's jobs leave the live count. Check both clocks, the pairing file, Tailscale, SSH and sharing settings if a Mac stays offline. The app retries automatically.
 
-Each snapshot can carry [version and update status](updates.md#read-update-status-in-macs). Each snapshot includes [usage summaries and hashed account references](usage.md#privacy-and-verification), health samples, active jobs and up to 200 recent finished jobs. Shared fields include provider, launcher label, project basename, process and session IDs, parent references, timing and status. Use non-sensitive labels and folder names. Prompts, responses, report paths, absolute working paths and Codex titles stay local. The viewer resolves Codex IDs against its own index and shows a short ID when the title is unavailable. Remote rows cannot open local folders or reports.
+Open **Macs → All Macs** to compare [versions and update status](updates.md#read-update-status-in-macs). Both Macs must run v0.5.2 or later to exchange these details.
+
+Each snapshot includes [usage summaries and hashed account references](usage.md#privacy-and-verification), health samples, active jobs and up to 200 recent finished jobs. Shared fields include provider, launcher label, project basename, process and session IDs, parent references, timing and status. Use non-sensitive labels and folder names. Prompts, responses, report paths, absolute working paths and Codex titles stay local. The viewer resolves Codex IDs against its own index and shows a short ID when the title is unavailable. Remote rows cannot open local folders or reports.
 
 **Settings → Share with paired Macs over Tailscale** pauses or resumes exchange on that Mac. The last snapshots remain in the Fleet folder. To unpair, quit the menu apps, remove the matching entries on both sides and delete the corresponding cached snapshots. Remove the entire Fleet directory to discard all pairings and snapshot data. This leaves the local Runs directory intact.
 

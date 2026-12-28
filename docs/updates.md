@@ -22,10 +22,20 @@ Starting with v0.5.1, the command shows the last successful check and next sched
 
 ## Read update status in Macs
 
-Starting in v0.5.2, **Macs** shows the running AgentLineage version, last successful GitHub check and update status on each Mac. Times use the viewing Mac’s time zone. The next check is a search for releases, not an installation time.
+1. Install v0.5.2 or later on each Mac. To see other machines, [pair them over Tailscale](fleet.md) and leave sharing enabled. A single Mac can show its own status without pairing.
+2. Open **Macs**. Choose **All Macs** to compare machines or select one by name. Read the version under each Mac’s health readings. A second version beside the status identifies the update being offered.
+3. Check **Last checked** for the last successful GitHub check. **Next check** tells you when that Mac will look for another release. **Install after** is the earliest installation time for a release already found. The tab uses the viewing Mac’s local time zone.
+
+<img src="macs.png" alt="Sample Macs tab showing an up-to-date Studio and a MacBook Pro with a scheduled update" width="390">
+
+*Example with sample data. The version beside Scheduled illustrates a future update.*
+
+To request a fresh check, open **Settings → Updates → Check for Updates Now** on the Mac you want to check. Each Mac manages its own updates. Viewing a peer’s status does not trigger a remote installation.
 
 | Status | Meaning |
 | --- | --- |
+| Not checked | No successful check has been recorded. |
+| Checking | The Mac is contacting GitHub. |
 | Up to date | The last check found no newer release. |
 | Available | The listed version needs manual installation from Settings on that Mac. |
 | Scheduled | **Install after** is the earliest time the receiving Mac can start coordinating installation. |
@@ -35,7 +45,7 @@ Starting in v0.5.2, **Macs** shows the running AgentLineage version, last succes
 | Blocked | The updater has blocked that build after a failed installation. |
 | Last known | The Mac is offline. The last reported version and check are historical. |
 
-Older peers can still share jobs and health. Install v0.5.2 or later on both Macs to see the update summaries on both sides.
+If a peer shows jobs and health but no update details, check its installed version. Older releases can still share jobs and health. When a Mac goes offline, the viewer hides its schedule until fresh data arrives.
 
 ## On paired Macs
 

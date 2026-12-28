@@ -1,5 +1,23 @@
 # Release notes
 
+## v0.5.2 — Per-Mac update status
+
+Open **Macs → All Macs** to compare the running AgentLineage version, last successful GitHub check and update status on each Mac. You can also select a single Mac. Times appear in the viewing Mac’s time zone.
+
+[Download for Apple silicon](https://github.com/damian-wolfgram/AgentLineage/releases/download/v0.5.2/AgentLineage-0.5.2-macOS-arm64.zip) · [Per-Mac status guide](https://github.com/damian-wolfgram/AgentLineage/blob/v0.5.2/docs/updates.md#read-update-status-in-macs) · [Four tab screenshots](https://github.com/damian-wolfgram/AgentLineage/blob/v0.5.2/README.md#four-tabs)
+
+### Reading the schedule
+
+- **Next check** shows when the Mac will look for releases.
+- **Scheduled** shows the target version and earliest installation time. **Install pending** means the update is queued.
+- **Last known** identifies offline readings. The schedule stays hidden until the Mac reconnects.
+
+### Upgrade
+
+Install v0.5.2 or later on both Macs to share update details. Older peers can still share job and health readings. On v0.5.0 or v0.5.1 with automatic installation enabled, the updater will pick up this signed release. To check sooner, open **Settings → Updates → Check for Updates Now** on each Mac.
+
+For v0.4.2 or earlier, [install manually](https://github.com/damian-wolfgram/AgentLineage/blob/v0.5.2/README.md#install). The Apple silicon app requires macOS 14 or later. It is ad hoc signed and has no Apple notarization. To check a manual download, save the ZIP and `SHA256SUMS.txt` together and run `shasum -a 256 -c SHA256SUMS.txt` in that folder.
+
 ## v0.5.1 — Update check timing
 
 AgentLineage now shows the last successful GitHub check and the next scheduled check or retry in UTC when you run the following command. It also tells you when checks are off or due.
