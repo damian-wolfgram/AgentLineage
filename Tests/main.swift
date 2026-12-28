@@ -435,3 +435,10 @@ do {
   precondition(Release.delay(receiver:true,first:5,now:905)==0)
   print("PASS · signature, tampering, archive integrity, replay, version order, six-hour checks, retry and paired delay")
 }
+
+precondition(Release.nextCheck(last: 100, failed: false) == 21700)
+precondition(Release.nextCheck(last: 100, failed: true) == 1900)
+precondition(!Release.due(1899, last: 100, failed: true))
+precondition(Release.due(1900, last: 100, failed: true))
+precondition(Release.due(99, last: 100, failed: false))
+print("PASS · next scheduled check, retry boundary and clock correction")

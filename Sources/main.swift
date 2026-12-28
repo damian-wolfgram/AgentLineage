@@ -104,9 +104,24 @@ if CommandLine.arguments.contains("--update-status") {
   print(
     "Version", UpdateKit.version, "build", UpdateKit.build, "checks",
     d.bool(forKey: "checkReleases"), "automatic", d.bool(forKey: "installReleases"))
-  print(
-    "Last checked", d.double(forKey: "lastReleaseCheck"),
-    d.string(forKey: "releaseStatus") ?? "Never")
+  let stamp = ISO8601DateFormatter()
+  func timestamp(_ time: Double) -> String {
+    stamp.string(from: Date(timeIntervalSince1970: time))
+  }
+  let last = d.double(forKey: "lastReleaseCheck")
+  print("Last checked", last > 0 ? timestamp(last) : "Never")
+  print("Status", d.string(forKey: "releaseStatus") ?? "No checks yet")
+  let attempt = d.double(forKey: "releaseAttempt")
+  let retry = d.bool(forKey: "releaseRetry")
+  let now = Date().timeIntervalSince1970
+  if !d.bool(forKey: "checkReleases") {
+    print("Automatic checks off")
+  } else if Release.due(now, last: attempt, failed: retry) {
+    print("Automatic check due")
+  } else {
+    print(retry ? "Next retry" : "Next scheduled check",
+          timestamp(Release.nextCheck(last: attempt, failed: retry)))
+  }
   exit(0)
 }
 if CommandLine.arguments.contains("--fleet") {

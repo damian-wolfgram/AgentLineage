@@ -48,8 +48,11 @@ struct Release: Codable, Equatable {
       SHA256.hash(data: bytes).map({ String(format: "%02x", $0) }).joined() == sha256
     else { throw UpdateError.invalid }
   }
+  static func nextCheck(last: Double, failed: Bool) -> Double {
+    last + (failed ? 1800 : 21600)
+  }
   static func due(_ now: Double, last: Double, failed: Bool) -> Bool {
-    last <= 0 || now < last || now - last >= (failed ? 1800 : 21600)
+    last <= 0 || now < last || now >= nextCheck(last: last, failed: failed)
   }
   static func delay(receiver: Bool, first: Double, now: Double) -> Double {
     receiver ? min(900, max(0, first + 900 - now)) : 0

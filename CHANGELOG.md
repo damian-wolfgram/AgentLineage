@@ -1,5 +1,19 @@
 # Release notes
 
+## v0.5.1 — Update check timing
+
+AgentLineage now shows the last successful GitHub check and the next scheduled check or retry in UTC when you run the following command. It also tells you when checks are off or due.
+
+```sh
+~/Applications/AgentLineage.app/Contents/MacOS/AgentLineage --update-status
+```
+
+**Already on v0.5.0?** With both update switches enabled, the menu app will install this signed patch automatically. The receiving Mac waits 15 minutes from its own discovery of the release. To check sooner, use **Settings → Updates → Check for Updates Now**. Running agents use independent launchers.
+
+**On v0.4.2 or earlier?** [Install manually](https://github.com/damian-wolfgram/AgentLineage/blob/v0.5.1/README.md#install) on each Mac. The Apple silicon app requires macOS 14 or later and is ad hoc signed without Apple notarization.
+
+[Download the Mac app](https://github.com/damian-wolfgram/AgentLineage/releases/download/v0.5.1/AgentLineage-0.5.1-macOS-arm64.zip) · [Updates and rollback](https://github.com/damian-wolfgram/AgentLineage/blob/v0.5.1/docs/updates.md)
+
 ## v0.5.0 — Signed automatic updates and startup rollback
 
 [Download AgentLineage for Apple silicon](https://github.com/damian-wolfgram/AgentLineage/releases/download/v0.5.0/AgentLineage-0.5.0-macOS-arm64.zip) · [Screenshots](https://github.com/damian-wolfgram/AgentLineage/blob/v0.5.0/README.md#four-tabs) · [Update and recovery guide](https://github.com/damian-wolfgram/AgentLineage/blob/v0.5.0/docs/updates.md)

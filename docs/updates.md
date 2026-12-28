@@ -18,6 +18,8 @@ The section shows the running version, last successful check and status. For a r
 ~/Applications/AgentLineage.app/Contents/MacOS/AgentLineage --update-status
 ```
 
+Starting with v0.5.1, the command shows the last successful check and next scheduled check or retry in UTC. It also reports when automatic checks are off or a check is due. The scheduled time refers to checking GitHub. Installation timing depends on your settings, connectivity and paired Mac delay.
+
 ## On paired Macs
 
 Each Mac checks GitHub directly. When updates are automatic, the receiving Mac waits 15 minutes from first discovering the release. Paired monitors announce their intent to install for at least 12 seconds and defer to a peer already updating. Simultaneous announcements use the device IDs to decide which goes first. Coordination is best effort while disconnected. A manual installation skips the paired delay. Only an intent timestamp is added to the existing snapshot. No GitHub token or remote installation command is required.
