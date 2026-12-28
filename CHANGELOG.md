@@ -1,5 +1,35 @@
 # Release notes
 
+## v0.4.0 — Usage tracking and quota alerts
+
+AgentLineage v0.4.0 adds a Usage tab with remaining quota, reset countdowns and daily activity across paired Macs.
+
+[Download the Apple silicon app](https://github.com/damian-wolfgram/AgentLineage/releases/download/v0.4.0/AgentLineage-0.4.0-macOS-arm64.zip) · [View all four tabs](https://github.com/damian-wolfgram/AgentLineage/blob/v0.4.0/README.md#four-tabs) · [Usage and notification setup](https://github.com/damian-wolfgram/AgentLineage/blob/v0.4.0/docs/usage.md)
+
+### What changed
+
+- **Agents** groups live and finished jobs by conversation. **Macs** shows CPU, memory pressure and connection status for each machine.
+- **Usage** shows Claude and Codex activity by model, plus Antigravity conversation counts and Gemini group limits. Matching account and quota windows appear once across paired Macs.
+- **Settings** adds independent alerts at 50%, 25% and 10% remaining. Enable them on the Mac where you want banners and allow notifications when prompted.
+
+### Setup and limitations
+
+Run `/usage` in Claude Code to refresh its cache. Codex and Antigravity quota checks run about every five minutes. Readings older than 15 minutes stop triggering alerts. Antigravity quota matching is device-specific. Daily counts include cache activity and can differ from billing totals.
+
+Paired Macs now exchange aggregate usage, model names, reset times and hashed account references. [Review shared data and pairing instructions](https://github.com/damian-wolfgram/AgentLineage/blob/v0.4.0/docs/fleet.md).
+
+### Install or upgrade
+
+The ZIP requires an Apple silicon Mac running macOS 14 or later. Download [SHA256SUMS.txt](https://github.com/damian-wolfgram/AgentLineage/releases/download/v0.4.0/SHA256SUMS.txt) alongside the ZIP and run `shasum -a 256 -c SHA256SUMS.txt`. The app is ad hoc signed and has not been notarized by Apple. If macOS blocks it, [build from source](https://github.com/damian-wolfgram/AgentLineage/blob/v0.4.0/README.md#build-from-source).
+
+Quit the menu app, replace it in `~/Applications` and reopen it. Upgrade both paired Macs. Your launcher, provider hooks and pairing settings carry over. Running jobs continue independently.
+
+### Validation
+
+Build 7 was tested on two Macs over Tailscale. Five quota readings matched the provider data and reset times agreed within one second. Daily activity was checked against local records. Both Macs logged notification banners. Automated tests cover shared limits, model-specific quotas, stale readings, thresholds and reset behavior.
+
+[Changes since v0.3.0](https://github.com/damian-wolfgram/AgentLineage/compare/v0.3.0...v0.4.0)
+
 ## v0.3.0 — Paired Macs and configurable notifications
 
 Monitor Claude Code, Codex and Antigravity across paired Macs from either menu bar. See which Mac is busy, follow each job to its parent conversation and choose where to receive alerts.

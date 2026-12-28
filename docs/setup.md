@@ -1,6 +1,6 @@
 # Provider setup and verification
 
-[Install AgentLineage and its launcher](../README.md#install) first. Each provider works independently. The checks below send small requests to the selected provider and can consume usage. The menu and local test suite do not send requests.
+[Install AgentLineage and its launcher](../README.md#install) first. Each provider works independently. The checks below send small requests to the selected provider and can consume usage. Monitoring uses read-only quota checks. The local test suite makes no model calls. [Set up usage tracking and notifications](usage.md).
 
 ## Claude Code
 

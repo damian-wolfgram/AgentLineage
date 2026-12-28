@@ -2,16 +2,33 @@
 
 # AgentLineage
 
-**See what’s running on each Mac and which conversation started it.** AgentLineage tracks Claude Code, Codex and Antigravity from the macOS menu bar. Monitor one Mac locally or pair Macs over Tailscale. Monitoring makes no model calls.
+**Track Claude Code, Codex and Antigravity from the macOS menu bar.** See which conversation started each job, how much quota remains and when it resets. Use one Mac or pair several over Tailscale. Monitoring makes no model calls.
 
-[Download v0.3.0 for Apple silicon](https://github.com/damian-wolfgram/AgentLineage/releases/download/v0.3.0/AgentLineage-0.3.0-macOS-arm64.zip) · [Build from source](#build-from-source) · [Pair Macs](docs/fleet.md) · [Provider setup](#provider-setup) · [Release notes](https://github.com/damian-wolfgram/AgentLineage/releases/tag/v0.3.0)
+[Download v0.4.0 for Apple silicon](https://github.com/damian-wolfgram/AgentLineage/releases/download/v0.4.0/AgentLineage-0.4.0-macOS-arm64.zip) · [Install](#install) · [Build from source](#build-from-source) · [Release notes](https://github.com/damian-wolfgram/AgentLineage/releases/tag/v0.4.0)
 
-<p align="center">
-  <img src="docs/live.png" width="46%" alt="Live jobs grouped by conversation across Studio and MacBook Pro">
-  <img src="docs/history.png" width="46%" alt="History across two Macs with a completed task expanded in dark mode">
-</p>
+## Four tabs
 
-*Sample data in Live and History. Choose All Macs or a single machine, then filter by provider, project or conversation.*
+| Agents | Macs |
+| :--- | :--- |
+| [![Live jobs grouped by parent conversation](docs/agents.png)](docs/agents.png) | [![Per-Mac CPU charts, memory pressure and sync age](docs/macs.png)](docs/macs.png) |
+| [Set up providers](docs/setup.md) and filter live jobs or history by project, provider and conversation. | [Pair Macs](docs/fleet.md) and check each machine’s load and connection. |
+| **Usage** | **Settings** |
+| [![Remaining quota, reset countdowns and daily activity](docs/usage.png)](docs/usage.png) | [![Health, connectivity and quota notification controls](docs/settings.png)](docs/settings.png) |
+| [Set up usage tracking](docs/usage.md) and see today’s counts alongside provider limits. | [Configure notifications](docs/usage.md#alerts) on each Mac where you want banners. |
+
+*Screenshots use sample data. Select an image to view it at full size.*
+
+## Usage tracking
+
+Open **Usage** to see the most recent provider readings. On paired Macs, **All Macs** combines local activity and shows a shared quota once when the account and window match.
+
+| Provider | Today | Remaining quota |
+| --- | --- | --- |
+| Claude Code | Responses and tokens by model | Run `/usage` in Claude Code to refresh the five-hour, weekly and available model-specific limits. |
+| Codex | Token reports and tokens by model | The Codex app server supplies rate-limit windows and reset times. |
+| Antigravity | Conversations modified today | The CLI supplies Gemini group quotas. It does not supply per-model token totals here. |
+
+Daily counts include cached tokens and can differ from billing totals. Quota bars show the percentage **remaining**. [Read about refresh timing, data sources and privacy](docs/usage.md).
 
 ## Monitor multiple Macs
 
@@ -21,9 +38,9 @@ If a Mac stops reporting for more than 16 seconds, its jobs leave the live count
 
 ## Configurable notifications
 
-Open **Settings → Notifications on this Mac** on the Mac where you want alerts. Each option starts off. You can enable alerts for sustained CPU usage, critical memory pressure, or a paired Mac going offline and coming back. [See the thresholds and recovery rules](docs/fleet.md#notifications).
+In **Settings**, select **50%**, **25%** or **10%** under **Notify when quota falls to**. You can select more than one. Allow notifications when macOS prompts you. A fresh reading that already falls below a selected level can trigger a banner immediately.
 
-<img src="docs/notifications.png" width="390" alt="Settings with CPU threshold and duration, memory pressure, connection alerts and the Tailscale sharing switch">
+Under **Notifications on this Mac**, choose sustained CPU usage, critical memory pressure or paired-Mac connectivity alerts. All alerts start off on a fresh install. [Configure quota alerts and desktop banners](docs/usage.md#alerts) · [Health and connectivity thresholds](docs/fleet.md#notifications)
 
 ## CPU and memory pressure
 
@@ -44,22 +61,22 @@ For a one-second sample in Terminal, run `~/Applications/AgentLineage.app/Conten
 
 Requires macOS 14 or later. Choose the download or source build, then set up the launcher. Install and sign in to only the provider CLIs you plan to use.
 
-**Upgrading from an earlier version?** Quit AgentLineage before replacing the app. Running jobs continue independently. Existing history, provider settings and Claude hooks carry over. Keep the existing launcher link if it points to the same app.
+**Upgrading from an earlier version?** Quit AgentLineage before replacing the app. Running jobs continue independently. Existing history, provider settings, pairings and Claude hooks carry over. Upgrade both ends of a pairing to share usage. Keep the existing launcher link if it points to the same app.
 
 ### Apple silicon download
 
-1. Download the [Mac ZIP](https://github.com/damian-wolfgram/AgentLineage/releases/download/v0.3.0/AgentLineage-0.3.0-macOS-arm64.zip) and expand it in Finder.
+1. Download the [Mac ZIP](https://github.com/damian-wolfgram/AgentLineage/releases/download/v0.4.0/AgentLineage-0.4.0-macOS-arm64.zip) and expand it in Finder.
 2. Move `AgentLineage.app` to the Applications folder in your home directory (`~/Applications`). Create the folder if needed.
 3. Open the app. Look for the connected dots, job count and system readings in the menu bar.
 
-The app is ad hoc signed and has not been notarized by Apple. If macOS blocks it, build from source below. The [release](https://github.com/damian-wolfgram/AgentLineage/releases/tag/v0.3.0) includes a SHA-256 checksum.
+The app is ad hoc signed and has not been notarized by Apple. If macOS blocks it, build from source below. The [release](https://github.com/damian-wolfgram/AgentLineage/releases/tag/v0.4.0) includes a SHA-256 checksum. Download [SHA256SUMS.txt](https://github.com/damian-wolfgram/AgentLineage/releases/download/v0.4.0/SHA256SUMS.txt) alongside the ZIP and run `shasum -a 256 -c SHA256SUMS.txt` in that folder.
 
 ### Build from source
 
 Use a recent Swift toolchain and the macOS SDK. The build targets the architecture of your Mac. Run these commands from a local folder outside cloud storage.
 
 ```sh
-git clone --branch v0.3.0 --depth 1 https://github.com/damian-wolfgram/AgentLineage.git
+git clone --branch v0.4.0 --depth 1 https://github.com/damian-wolfgram/AgentLineage.git
 cd AgentLineage
 ./test.sh
 ./build.sh
@@ -100,8 +117,8 @@ Check **History** for each label after the command finishes. A job started direc
 
 ## Reading the menu
 
-- **Live** counts observed jobs and subagents. A parent and child can both appear. Processes can remain live while idle.
-- **History** covers seven days of local jobs. Completed means exit code zero. Ended means the exit code was unavailable. Antigravity native rows use reported activity and estimated freshness.
+- **Agents → Live** counts observed jobs and subagents. A parent and child can both appear. Processes can remain live while idle.
+- **Agents → History** covers seven days of local jobs. Completed means exit code zero. Ended means the exit code was unavailable. Antigravity native rows use reported activity and estimated freshness.
 - **Codex ↗** asks your desktop client to open the conversation. Use **Copy thread ID** if the client cannot navigate there.
 - **Reveal report** becomes available when a registered report exists. For example, `~/.local/bin/agentlineage "Review navigation" review.md -- -p < brief.md > review.md` links the output file written by your shell.
 
@@ -111,7 +128,7 @@ Jobs on unpaired Macs, unsupported internal agents and short unregistered jobs m
 
 AgentLineage stores local records under `~/Library/Application Support/AgentLineage/Runs`. They can include task labels, paths, provider and model names, process details, IDs and timestamps. The monitor does not archive prompt bodies or replies. Use non-sensitive labels and redact screenshots and status output before sharing.
 
-Pairing is optional. Paired Macs cache health samples and job metadata in the Fleet folder beside Runs. [Review the shared fields and unpairing instructions](docs/fleet.md#what-appears) before connecting.
+Pairing is optional. Paired Macs cache health samples, job metadata and [usage summaries](docs/usage.md#privacy-and-verification) in the Fleet folder beside Runs. [Review the shared fields and unpairing instructions](docs/fleet.md#what-appears) before connecting.
 
 To uninstall, disable Open at Login, remove the AgentLineage hook entries and any launch instructions you added, then quit the app. Remove its launcher symlink and move the app to Trash. Delete the Fleet and Runs folders separately if you want to discard local history.
 
