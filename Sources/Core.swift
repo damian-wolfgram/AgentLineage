@@ -70,8 +70,16 @@ struct Run: Codable, Identifiable, Equatable {
   var end: Double?
   var code: Int32?
   var state = "Running"
+  var provider: Provider?
+  var origin: String?
+  var attribution: String?
+  var project: String?
+  var parentID: String?
+  var parentLabel: String?
+  var childID: String?
   var live: Bool { end == nil }
   var status: String {
+    if engine == .agy && childID != nil { return state }
     guard !live else { return state }
     guard let code else { return "Ended" }
     return code == 0 ? "Completed" : "Exit \(code)"
@@ -101,7 +109,7 @@ func records(_ dir: URL = directory) throws -> [Run] {
 }
 struct Session: Decodable {
   let pid: Int32, cwd: String, startedAt: Double
-  let entrypoint: String?, status: String?, model: String?
+  let sessionId: String?, entrypoint: String?, status: String?, model: String?
   var activity: String {
     switch status {
     case "busy": return "Busy"
@@ -131,15 +139,21 @@ func scan(_ dir: URL = directory, _ source: URL = sessions) throws -> [Run] {
   var rows = [Run]()
   let now = Date().timeIntervalSince1970
   let saved = try records(dir)
-  let registered = Set(saved.filter { $0.tracked }.map { "\($0.pid)/\($0.birth)" })
+  let system = source == sessions
+  var processes = system ? detectedProcesses() : [:]
+  for pid in active.keys { processes[pid] = .claude }
+  let registered = Set(
+    saved.filter { $0.tracked && $0.childID == nil }.map { "\($0.pid)/\($0.birth)" })
   for var run in saved {
+    if run.project == nil { run.project = projectPath(run.path) }
     if !run.tracked && registered.contains("\(run.pid)/\(run.birth)") {
       try? fm.removeItem(at: dir.appendingPathComponent(run.id + ".json"))
       continue
     }
     if run.live {
       if let birth = processStart(run.pid), abs(birth - run.birth) < 0.001 {
-        if let s = active.removeValue(forKey: run.pid) {
+        if run.childID == nil { processes.removeValue(forKey: run.pid) }
+        if run.childID == nil, let s = active.removeValue(forKey: run.pid) {
           run.state = s.activity
           run.model = run.model ?? s.model
         }
@@ -166,15 +180,23 @@ func scan(_ dir: URL = directory, _ source: URL = sessions) throws -> [Run] {
       rows.append(run)
     }
   }
-  for s in active.values {
-    guard let birth = processStart(s.pid) else { continue }
-    let label = URL(fileURLWithPath: s.cwd).lastPathComponent
-    let r = Run(
-      pid: s.pid, birth: birth, start: s.startedAt / 1000, thread: infer(s.cwd),
-      label: label.isEmpty ? "Claude CLI" : label, path: s.cwd, model: s.model, tracked: false,
-      state: s.activity)
+  // Resolve producers before descendants even when both first appear in this scan.
+  let ordered = processes.sorted { (processStart($0.key) ?? 0) < (processStart($1.key) ?? 0) }
+  for (pid, provider) in ordered {
+    let ref = ProcessRef(pid: pid)
+    guard let birth = processStart(pid) else { continue }
+    let path = active[pid]?.cwd ?? ref.cwd
+    let label =
+      path.isEmpty ? provider.rawValue + " CLI" : URL(fileURLWithPath: path).lastPathComponent
+    var r = Run(
+      pid: pid, birth: birth, start: birth, thread: infer(path), label: label, path: path,
+      model: active[pid]?.model, tracked: false, state: active[pid]?.activity ?? "Running")
+    r.provider = provider
+    r.project = projectPath(path)
+    if system { resolveParent(&r, rows, ref.ancestors()) }
     try r.save(dir)
     rows.append(r)
   }
+  if system { rows += nativeChildren(now) }
   return rows.sorted { ($0.end ?? $0.start) > ($1.end ?? $1.start) }
 }

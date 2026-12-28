@@ -6,4 +6,4 @@ For changes, run `./test.sh` and `./build.sh` on macOS. Tests use temporary reco
 
 Keep the monitor read-only with respect to running jobs. Preserve stdin, stdout, stderr and exit status in the launcher. A missing or ambiguous thread ID must remain distinguishable from a captured ID.
 
-The launcher is in `Launcher/main.swift`. Process checks and data storage live in `Sources/Core.swift`. The menu bar entry point and panel are in `Sources/main.swift` and `Sources/Panel.swift`.
+The launcher is in `Launcher/main.swift`. Process checks and data storage live in `Sources/Core.swift` and `Sources/Discovery.swift`. The menu bar entry point and panel are in `Sources/main.swift` and `Sources/Panel.swift`.

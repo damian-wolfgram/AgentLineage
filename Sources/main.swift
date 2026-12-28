@@ -23,7 +23,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
     feed.update = { [weak button] count in
       button?.title = count < 0 ? " !" : " \(count)"
       button?.toolTip =
-        count < 0 ? "AgentLineage unavailable" : "AgentLineage · \(count) live Claude jobs"
+        count < 0 ? "AgentLineage unavailable" : "AgentLineage · \(count) live jobs"
     }
     feed.refresh()
     timer = Timer.scheduledTimer(withTimeInterval: 3, repeats: true) { [weak self] _ in
@@ -47,8 +47,8 @@ if CommandLine.arguments.contains("--status") {
   let titles = names()
   let rows = try scan()
   print("Live", rows.filter(\.live).count, "History", rows.filter { !$0.live }.count)
-  for r in rows.prefix(10) {
-    print(r.pid, r.status, r.label, titles[r.thread ?? ""] ?? "unlinked", r.tracked)
+  for r in rows.sorted(by: { $0.live && !$1.live }).prefix(25) {
+    print(r.pid, r.engine.rawValue, r.status, r.label, groupName(r.group, titles), r.evidence)
   }
   exit(0)
 }

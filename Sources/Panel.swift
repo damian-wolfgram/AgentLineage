@@ -65,6 +65,17 @@ struct Job: View {
           Circle().fill(tint).frame(width: 8, height: 8).padding(4).background(
             tint.opacity(0.12), in: Circle())
           VStack(alignment: .leading, spacing: 2) {
+            HStack(spacing: 4) {
+              if run.parentID != nil || run.childID != nil {
+                Image(systemName: "arrow.turn.down.right")
+              }
+              Text(run.engine.rawValue).fontWeight(.semibold).foregroundStyle(
+                run.engine == .claude
+                  ? Color(nsColor: .systemBrown) : run.engine == .agy ? Color.purple : accent)
+              if let parent = run.parentLabel {
+                Text("via " + parent).foregroundStyle(.secondary).lineLimit(1)
+              }
+            }.font(.caption)
             Text(run.label).fontWeight(.medium).lineLimit(expanded ? nil : 2)
               .multilineTextAlignment(.leading)
             if let end = run.end {
@@ -74,23 +85,27 @@ struct Job: View {
           }
           Spacer(minLength: 0)
           Text(run.status).font(.caption.weight(.medium)).foregroundStyle(tint)
-          Text(run.duration(now)).monospacedDigit().font(.caption).foregroundStyle(.secondary)
+          Text(run.pid == 0 ? "" : run.duration(now)).monospacedDigit().font(.caption)
+            .foregroundStyle(.secondary)
           Image(systemName: expanded ? "chevron.up" : "chevron.down").font(.caption2)
             .foregroundStyle(.secondary)
         }.contentShape(Rectangle())
       }.buttonStyle(.plain)
       if expanded {
         Divider()
+        Text(run.evidence).font(.caption.weight(.medium))
+        if let label = run.parentLabel { Text("Parent · " + label).font(.caption) }
+        if run.pid > 0 {
+          Text("PID " + String(run.pid) + "  ·  " + (run.model ?? "Model unspecified"))
+            .textSelection(.enabled)
+        }
+        if run.origin?.contains(" job:") != true,
+          let value = run.origin?.split(separator: ":").last, let id = valid(String(value))
+        {
+          Button("Copy parent session ID") { copyValue(id) }.controlSize(.small)
+        }
         Text(
-          run.tracked
-            ? (run.thread == nil ? "Launcher · Missing thread ID" : "Launcher · Captured thread ID")
-            : (run.thread == nil
-              ? "Discovered · Unknown origin" : "Discovered · Origin inferred from folder")
-        ).font(.caption.weight(.medium))
-        Text("PID \(String(run.pid))  ·  \(run.model ?? "Model unspecified")").textSelection(
-          .enabled)
-        Text(
-          "Started "
+          (run.pid == 0 ? "Activity from " : "Started ")
             + Date(timeIntervalSince1970: run.start).formatted(date: .abbreviated, time: .standard)
         ).foregroundStyle(.secondary)
         Text((run.path as NSString).abbreviatingWithTildeInPath).lineLimit(3).truncationMode(
@@ -121,24 +136,79 @@ struct Panel: View {
   @LocalState private var settings = false
   @LocalState private var login = SMAppService.mainApp.status == .enabled
   @LocalState private var message = ""
+  @LocalState private var provider = ""
+  @LocalState private var project = ""
+  @LocalState private var conversation = ""
+  var filtered: Bool {
+    !provider.isEmpty || !project.isEmpty || !conversation.isEmpty || !query.isEmpty
+  }
   var rows: [Run] {
     (history ? feed.history : feed.live).filter { r in
-      query.isEmpty
-        || [r.label, r.path, feed.titles[r.thread ?? ""] ?? "", r.status, String(r.pid)].joined(
-          separator: " "
-        ).localizedCaseInsensitiveContains(query)
+      r.matches(provider, project, conversation)
+        && (query.isEmpty
+          || [
+            r.label, r.path, groupName(r.group, feed.titles), r.status, String(r.pid),
+            r.engine.rawValue, r.parentLabel ?? "", r.group,
+          ].joined(separator: " ").localizedCaseInsensitiveContains(query))
     }
   }
   var groups: [String] {
     var seen = Set<String>()
-    return rows.map { $0.thread ?? "" }.filter { seen.insert($0).inserted }
+    return rows.map { $0.group }.filter { seen.insert($0).inserted }
+  }
+  func reset() {
+    provider = ""
+    project = ""
+    conversation = ""
+    query = ""
+  }
+  var filters: some View {
+    HStack(spacing: 6) {
+      Menu {
+        Button("All providers") { provider = "" }
+        ForEach(Provider.allCases, id: \.rawValue) { kind in
+          Button(kind.rawValue) { provider = kind.rawValue }
+        }
+      } label: {
+        Text(provider.isEmpty ? "Provider" : provider)
+      }
+      Menu {
+        Button("All projects") { project = "" }
+        ForEach(
+          Array(Set(feed.rows.map { $0.projectKey })).filter { !$0.isEmpty }.sorted(), id: \.self
+        ) { key in
+          Button((key as NSString).abbreviatingWithTildeInPath) { project = key }
+        }
+      } label: {
+        Text(project.isEmpty ? "Project" : (project as NSString).lastPathComponent)
+      }
+      Menu {
+        Button("All conversations") { conversation = "" }
+        ForEach(Array(Set(feed.rows.map { $0.group })).sorted(), id: \.self) { key in
+          Button(groupName(key, feed.titles)) { conversation = key.isEmpty ? "_unknown" : key }
+        }
+      } label: {
+        Text(
+          conversation.isEmpty
+            ? "Conversation"
+            : groupName(conversation == "_unknown" ? "" : conversation, feed.titles))
+      }
+      if filtered {
+        Button {
+          reset()
+        } label: {
+          Image(systemName: "xmark.circle.fill")
+        }.buttonStyle(.plain).help("Clear filters")
+      }
+    }.lineLimit(1).menuStyle(.borderedButton).controlSize(.small).padding(.horizontal, 16).padding(
+      .top, 10)
   }
   func heading(_ key: String) -> some View {
     HStack(spacing: 7) {
       Image(systemName: key.isEmpty ? "link.badge.plus" : "bubble.left.and.bubble.right")
         .foregroundStyle(.secondary)
       Text(
-        key.isEmpty ? "Unlinked sessions" : feed.titles[key] ?? "Codex · " + String(key.prefix(8))
+        groupName(key, feed.titles)
       ).font(.callout.weight(.semibold)).lineLimit(1)
       Spacer(minLength: 4)
       if valid(key) != nil {
@@ -157,12 +227,12 @@ struct Panel: View {
     }.padding(.horizontal, 3).padding(.top, 6)
   }
   var panelHeight: CGFloat {
-    if settings { return 445 }
+    if settings { return 510 }
     if rows.isEmpty { return 324 }
-    var total = 188 + groups.count * 32 + rows.count * (history ? 63 : 53)
+    var total = 223 + groups.count * 32 + rows.count * (history ? 81 : 68)
     if selected != nil { total += 130 }
     if rows.count > 3 || !query.isEmpty { total += 40 }
-    return CGFloat(min(510, total))
+    return CGFloat(min(550, total))
   }
   var body: some View {
     VStack(spacing: 0) {
@@ -184,6 +254,7 @@ struct Panel: View {
           Image(systemName: "arrow.clockwise")
         }.help("Refresh")
         Button {
+          message = ""
           settings.toggle()
         } label: {
           Image(systemName: settings ? "xmark.circle.fill" : "gearshape")
@@ -207,6 +278,19 @@ struct Panel: View {
             login = SMAppService.mainApp.status == .enabled
           }
           Divider()
+          Text("Claude subagents").font(.headline)
+          Text(
+            "Optional hooks show individual Claude subagents. Merge the example into your Claude settings to enable them."
+          ).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+          Button("Copy hook configuration") {
+            if let url = Bundle.main.url(forResource: "claude-hooks", withExtension: "json"),
+              let config = try? String(contentsOf: url, encoding: .utf8)
+            {
+              copyValue(config)
+              message = "Copied. Merge the hooks into ~/.claude/settings.json."
+            }
+          }
+          Divider()
           Text("Local history").font(.headline)
           Text(
             "Keeps seven days of task labels, paths, process details and thread IDs on this Mac. Prompts and responses are never recorded by AgentLineage."
@@ -214,7 +298,7 @@ struct Panel: View {
           Button("Show records in Finder") { NSWorkspace.shared.open(directory) }
           Divider()
           Text(
-            "The count includes live headless Claude processes, even when idle. Unregistered jobs use their folder as a label. Ended means the exit code was unavailable."
+            "Counts live Claude, Codex and Antigravity jobs and observed subagents. Unregistered jobs use folder labels. Native Antigravity activity is estimated. Ended means the exit code was unavailable."
           ).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
           Spacer()
         }.frame(maxWidth: .infinity, alignment: .leading).padding(20)
@@ -227,6 +311,7 @@ struct Panel: View {
             query = ""
             selected = nil
           }
+        filters
         if (history ? feed.history : feed.live).count > 3 || !query.isEmpty {
           TextField("Search tasks, threads or process IDs", text: $query).textFieldStyle(
             .roundedBorder
@@ -234,20 +319,20 @@ struct Panel: View {
         }
         if rows.isEmpty {
           VStack(spacing: 10) {
-            Image(systemName: !query.isEmpty ? "magnifyingglass" : history ? "clock" : "moon.zzz")
+            Image(systemName: filtered ? "magnifyingglass" : history ? "clock" : "moon.zzz")
               .font(.system(size: 31, weight: .light)).foregroundStyle(.secondary)
             Text(
-              !query.isEmpty
+              filtered
                 ? "No matches" : history ? "No recent jobs" : "No headless jobs running"
             ).font(.headline)
             Text(
-              !query.isEmpty
-                ? "Try a different search."
+              filtered
+                ? "Change the filters or clear your search."
                 : history
                   ? "Finished jobs will appear here for seven days."
-                  : "New Claude jobs appear here automatically."
+                  : "New headless jobs appear here automatically."
             ).foregroundStyle(.secondary).font(.callout)
-            if !history && query.isEmpty, let last = feed.history.first {
+            if !history && !filtered, let last = feed.history.first {
               Button("View latest · " + last.label) { history = true }.buttonStyle(.link).lineLimit(
                 1
               ).padding(.top, 6)
@@ -258,7 +343,7 @@ struct Panel: View {
             LazyVStack(spacing: 8) {
               ForEach(groups, id: \.self) { key in
                 heading(key)
-                ForEach(rows.filter { ($0.thread ?? "") == key }) { row in
+                ForEach(rows.filter { $0.group == key }) { row in
                   Job(run: row, now: feed.now.timeIntervalSince1970, selected: $selected)
                 }
               }
@@ -277,6 +362,6 @@ struct Panel: View {
         Spacer()
         Button("Quit AgentLineage") { NSApp.terminate(nil) }.buttonStyle(.plain)
       }.font(.caption).foregroundStyle(.secondary).padding(.horizontal, 18).padding(.vertical, 12)
-    }.frame(width: 420, height: panelHeight)
+    }.frame(width: 464, height: panelHeight)
   }
 }

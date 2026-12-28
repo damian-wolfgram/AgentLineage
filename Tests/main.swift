@@ -1,4 +1,5 @@
 import Foundation
+import SQLite3
 
 let tmp = fm.temporaryDirectory.appendingPathComponent(UUID().uuidString)
 let registry = tmp.appendingPathComponent("Runs")
@@ -46,3 +47,65 @@ try r.save(registry)
 precondition(list().isEmpty)
 print(
   "PASS · attribution, desktop exclusion, deduplication, PID reuse, success, failure and retention")
+
+precondition(Provider.codex.headless(["-C", "/tmp", "exec", "-"]))
+precondition(Provider.codex.headless(["e", "task"]))
+precondition(!Provider.codex.headless(["app-server", "exec"]))
+precondition(!Provider.codex.headless(["-p", "example"]))
+precondition(Provider.agy.headless(["--print=sample"]))
+precondition(Provider.agy.headless(["-p=sample"]))
+precondition(!Provider.agy.headless(["--prompt-interactive", "example"]))
+precondition(!Provider.claude.headless(["--model", "-p"]))
+precondition(Provider.claude.headless(["--print"]))
+let other = UUID().uuidString.lowercased()
+let parent = Run(
+  pid: pid, birth: birth, start: now, thread: id, label: "Parent", path: path, tracked: true)
+try parent.save(registry)
+var nested = Run(
+  pid: pid, birth: birth, start: now, label: "Nested", path: path, tracked: true, provider: .codex)
+resolveParent(&nested, [parent], [pid])
+precondition(
+  nested.parentID == parent.id && nested.group == id && nested.matches("Codex", path, id))
+precondition(
+  !nested.matches("Claude", path, id) && !nested.matches("", path, other)
+    && !nested.matches("", "other", ""))
+func emit(_ event: String) throws {
+  try hook(
+    ClaudeEvent(
+      session_id: other, agent_id: "child", hook_event_name: event, agent_type: "Explore", cwd: path
+    ), dir: registry, parent: pid)
+}
+try emit("SubagentStart")
+try emit("SubagentStart")
+precondition(
+  list().count == 2
+    && list().filter { $0.live && $0.childID == "child" && $0.thread == id }.count == 1)
+try emit("SubagentStop")
+precondition(list().filter { $0.live }.count == 1)
+let dbPath = tmp.appendingPathComponent("test.db")
+var db: OpaquePointer?
+precondition(sqlite3_open(dbPath.path, &db) == SQLITE_OK)
+func query(_ sql: String) { precondition(sqlite3_exec(db, sql, nil, nil, nil) == SQLITE_OK) }
+query(
+  """
+  CREATE TABLE conversation_summaries (conversation_id TEXT, parent_conversation_id TEXT, agent_name TEXT, status TEXT,last_modified_time TEXT,killed INT,workspace_uris TEXT,last_user_input_time TEXT,nesting_depth INT);
+  INSERT INTO conversation_summaries VALUES ('\(id)','','root','CASCADE_RUN_STATUS_RUNNING',datetime('now'),0,'[]',datetime('now'),0);
+  INSERT INTO conversation_summaries VALUES ('\(other)','\(id)','Agent','CASCADE_RUN_STATUS_RUNNING',datetime('now'),0,'[]',datetime('now'),1);
+  """)
+func native(_ offset: Double = 0) -> [Run] { antigravityChildren(dbPath, now: now + offset) }
+precondition(native().count == 1 && native()[0].live && native()[0].origin == "Antigravity:" + id)
+precondition(!native(310)[0].live && native(604900).isEmpty)
+query(
+  "ALTER TABLE conversation_summaries ADD COLUMN spawner_conversation_id TEXT; UPDATE conversation_summaries SET spawner_conversation_id=parent_conversation_id,parent_conversation_id='',nesting_depth=0;"
+)
+precondition(native().first?.live == true)
+query(
+  "UPDATE conversation_summaries SET status='CASCADE_RUN_STATUS_IDLE' WHERE conversation_id='\(id)'"
+)
+precondition(!native()[0].live)
+query("UPDATE conversation_summaries SET killed=1 WHERE conversation_id='\(other)'")
+precondition(native()[0].status == "Stopped")
+sqlite3_close(db)
+print(
+  "PASS · CLI classification, nested attribution, filters, Claude hook lifecycle and Antigravity parent, spawner, idle, stale and killed records"
+)

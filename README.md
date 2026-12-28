@@ -1,29 +1,33 @@
-![AgentLineage — See which Codex thread launched each headless Claude job. Mac menu bar preview with three example jobs.](docs/agentlineage.png)
+![AgentLineage — Follow headless jobs across Claude, Codex and Antigravity.](docs/agentlineage.png)
 
 # AgentLineage
 
-When several Codex conversations run Claude Code in the background, a process list can tell you how many jobs are alive. AgentLineage shows **who launched each job, what you asked it to do, and where to find the result**.
+AgentLineage puts the number of live local jobs in the Mac menu bar. Click to see which conversation started each task, filter by provider or project, and open a job’s folder or report. The monitor makes no model calls.
 
-[Install](#install) · [Connect Codex](#connect-codex) · [How tracking works](#how-tracking-works) · [Release notes](https://github.com/damian-wolfgram/AgentLineage/releases) · [MIT license](LICENSE)
-
-## From a job to its conversation
-
-Click the menu bar count to see live jobs grouped by Codex conversation. Expand a task for the requested model, elapsed time, process ID, folder and optional report. Use **Codex ↗** to request the original thread, or **Copy thread ID** if your desktop client doesn't handle the link.
+**v0.2 local preview** · [Install](#install) · [Launch jobs](#launch-jobs) · [Tracking details](docs/tracking.md) · [MIT license](LICENSE)
 
 <p align="center">
-  <img src="docs/live.png" width="46%" alt="Three live jobs grouped under checkout redesign and search performance">
-  <img src="docs/history.png" width="46%" alt="Expanded history entry with process details and an option to copy the thread ID">
+  <img src="docs/live.png" width="46%" alt="Provider, project and conversation filters with three running jobs">
+  <img src="docs/history.png" width="46%" alt="Expanded job details and actions in the history tab">
 </p>
 
-*Sample sessions in light and dark mode. The menu bar count includes idle processes. History keeps seven days of results.*
+*Fictional examples in light and dark mode.*
+
+## What shows up
+
+| Provider | Detected automatically | Optional integration |
+| --- | --- | --- |
+| Claude Code | Local print-mode jobs and SDK CLI sessions | Claude hooks for individual subagents |
+| Codex | Local `codex exec` and `codex e` | Inherited Codex thread ID via the launcher |
+| Antigravity | Local `agy -p`, `--print` and `--prompt` jobs | Native child conversations when compatible local summaries exist |
+
+Raw jobs may show a folder or parent process instead of a task name. Use the launcher to capture a task label, exact exit status and available parent IDs. Existing v0.1 commands and records still work.
 
 ## Install
 
-Build locally on a Mac with macOS 14 or later, a recent Swift toolchain and the macOS SDK. Install Claude Code separately. Codex is needed for automatic conversation attribution. This preview is built from source and signed locally.
+Build locally on a Mac with macOS 14 or later, a recent Swift toolchain and the macOS SDK. Install whichever provider CLIs you use separately. This preview is built from source and signed locally.
 
 ```sh
-git clone https://github.com/damian-wolfgram/AgentLineage.git
-cd AgentLineage
 ./test.sh
 ./build.sh
 mkdir -p ~/Applications ~/.local/bin
@@ -34,46 +38,36 @@ open ~/Applications/AgentLineage.app
 
 Look for the connected dots and a number in the menu bar. **Settings → Open at login** is optional. If signing fails in a synced folder, build in a local folder outside cloud storage.
 
-## Connect Codex
+Run the install commands from the extracted v0.2 source directory. For upgrades, quit the menu app before replacing the bundle. Keep the existing symlink if it already points at the launcher. Quitting the monitor leaves jobs running.
 
-Add this instruction to `~/.codex/AGENTS.md` and start a new session, or ask an existing session to reread the file.
+## Launch jobs
 
-> For authorized headless Claude Code launches, including retries and resumes, use `~/.local/bin/agentlineage "Short task label" -- -p …` in place of `claude -p …`. Preserve the inherited `CODEX_THREAD_ID`, arguments, working directory, input, output and permissions. Use a distinct label of at most 120 characters without private prompt text or credentials. If a report is expected, pass its path before `--`. Never rerun a job solely to register it.
-
-For a manual check, run this **from a Codex shell**. The example makes one Claude request and consumes normal Claude usage.
+The launcher takes a short task name, an optional report path and the provider’s normal arguments after `--`. These examples invoke providers and can consume usage.
 
 ```sh
-~/.local/bin/agentlineage "Check attribution" -- -p --tools '' 'Reply with OK.'
+~/.local/bin/agentlineage "Check accessibility" -- -p < brief.md
+~/.local/bin/agentlineage --provider codex "Review tests" -- exec "Review test coverage"
+~/.local/bin/agentlineage --provider agy "Check documentation" -- -p "Check the README examples"
 ```
 
-Look in **History** for “Check attribution” under the current conversation. You can also inspect the local count and ten recent records without calling a model.
+To link an output file, run `~/.local/bin/agentlineage "Review navigation" review.md -- -p < brief.md > review.md`. The shell writes the file. The launcher keeps stdin, stdout, stderr and process exit status.
 
-```sh
-~/Applications/AgentLineage.app/Contents/MacOS/AgentLineage --status
-```
+For Codex, add this instruction to `~/.codex/AGENTS.md` and ask running sessions to reread it.
 
-To link a report, supply a path as the second argument. The shell or the job itself writes the file. For example, with an existing brief and a fresh output path:
+> For authorized local headless CLI launches, use `~/.local/bin/agentlineage --provider PROVIDER "Short task label" -- ARGS`. Replace PROVIDER with claude, codex or agy. Preserve the original arguments, working directory, inherited CODEX_THREAD_ID, permissions and streams. Use non-sensitive labels of at most 120 characters. Do not repeat work just to register a job.
 
-```sh
-~/.local/bin/agentlineage "Review navigation" review.md -- -p < brief.md > review.md
-```
+**Settings → Copy hook configuration** provides optional Claude subagent hooks. [Read the integration guide](docs/tracking.md) before merging them into Claude settings.
 
-## How tracking works
+## Activity and history
 
-| What you see | What it means |
-| --- | --- |
-| Captured thread ID | The launcher recorded the inherited `CODEX_THREAD_ID` at startup. Jobs remain registered when the menu app is closed. |
-| Inferred from folder | The monitor found an unwrapped CLI session in a recognized Codex visualization directory. The folder is a clue and may belong to a different conversation. |
-| Unlinked | No usable thread ID was available. A job started from an ordinary terminal usually lands here. |
-| Completed / Exit | The process returned zero or a specific nonzero exit code. Review the report to judge the work itself. |
-| Ended | The process disappeared without a recorded exit code. |
+Use **Live** and **History** to see active jobs or the previous seven days. Expand a row for its attribution source, process details and available links. **Codex ↗** requests the original thread from the local URL handler. Copy the thread ID if navigation is unsupported. A zero exit means the process completed successfully. **Ended** means no exit code was available.
 
-The app checks local process start times and Claude session metadata about every three seconds. It reads `~/.claude/sessions` for CLI activity and `~/.codex/session_index.jsonl` for conversation titles. Short unwrapped jobs can fall between scans. Remote jobs, other configuration roots and subagents sharing one process are outside this preview. Desktop link handling and these local data formats may change between versions.
+To inspect the count and up to 25 jobs from Terminal, run `~/Applications/AgentLineage.app/Contents/MacOS/AgentLineage --status`.
 
 ## Privacy and removal
 
-Monitoring runs locally and makes no model calls. AgentLineage saves labels, paths, thread IDs, process details and the requested model when supplied in `~/Library/Application Support/AgentLineage/Runs`. It does not archive prompts or responses. Labels, screenshots and local status output can still contain private information. Use fictional examples in public issues.
+Job records in `~/Library/Application Support/AgentLineage/Runs` can include labels, paths, process information, model, parent IDs and timestamps. The monitor does not archive prompt bodies or responses. Keep private content out of labels, screenshots and public issues.
 
-To uninstall, disable Open at Login, quit the app, remove the instruction and the launcher symlink, and move the app to Trash. Remove the Runs folder separately if you want to discard history.
+To uninstall, disable Open at Login, remove any AgentLineage hooks and launch instructions, quit the monitor, remove the launcher symlink and move the app to Trash. Delete the Runs folder separately to discard local records.
 
 [Contributing](CONTRIBUTING.md) · [MIT](LICENSE) · Independent project by [Damian Wolfgram](https://github.com/damian-wolfgram).

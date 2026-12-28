@@ -5,28 +5,42 @@ func fail(_ text: String, _ code: Int32 = 64) -> Never {
   FileHandle.standardError.write(Data(("agentlineage: " + text + "\n").utf8))
   exit(code)
 }
-let args = Array(CommandLine.arguments.dropFirst())
+var args = Array(CommandLine.arguments.dropFirst())
+if args == ["hook", "claude"] {
+  if let event = try? JSONDecoder().decode(
+    ClaudeEvent.self, from: FileHandle.standardInput.readDataToEndOfFile())
+  {
+    try? hook(event)
+  }
+  exit(0)
+}
+var engine = Provider.claude
+if args.first == "--provider" {
+  guard args.count > 1, let choice = Provider.named(args[1]) else {
+    fail("expected claude, codex or agy")
+  }
+  engine = choice
+  args.removeFirst(2)
+}
 guard let split = args.firstIndex(of: "--"), split == 1 || split == 2, !args[0].isEmpty,
   args[0].count <= 120
 else {
-  fail("usage: agentlineage 'Short task' [report-path] -- -p [Claude flags]")
+  fail(
+    "usage: agentlineage [--provider claude|codex|agy] 'Short task' [report-path] -- [headless command flags]"
+  )
 }
 let flags = Array(args.dropFirst(split + 1))
-guard flags.contains("-p") || flags.contains("--print") else {
-  fail("expected Claude -p or --print")
+guard engine.headless(flags) else {
+  fail("expected -p, --print, or codex exec")
 }
 let candidates =
   (env["PATH"] ?? "").split(separator: ":").filter { $0.hasPrefix("/") }.map {
-    String($0) + "/claude"
-  } + [home.path + "/.local/bin/claude"]
+    String($0) + "/" + engine.binary
+  } + [home.path + "/.local/bin/" + engine.binary]
 guard let binary = candidates.first(where: fm.isExecutableFile(atPath:)) else {
-  fail("Claude CLI not found", 127)
+  fail("Provider CLI not found", 127)
 }
 let thread = valid(env["CODEX_THREAD_ID"])
-if thread == nil {
-  FileHandle.standardError.write(
-    Data("agentlineage: no Codex thread ID, recording as unlinked\n".utf8))
-}
 let proc = Process()
 proc.executableURL = URL(fileURLWithPath: binary)
 proc.arguments = flags
@@ -41,6 +55,21 @@ var run = Run(
   pid: 0, birth: 0, start: start, thread: thread, label: args[0], path: fm.currentDirectoryPath,
   model: model, report: split == 2 ? URL(fileURLWithPath: args[1]).standardizedFileURL.path : nil,
   tracked: true)
+run.provider = engine
+run.project = projectPath(run.path)
+if let sid = valid(env["CLAUDE_CODE_SESSION_ID"]) { run.origin = "Claude:" + sid }
+if let sid = valid(env["AGENTLINEAGE_ANTIGRAVITY_ID"]) { run.origin = "Antigravity:" + sid }
+if let origin = run.origin {
+  run.thread = nil
+  run.attribution = "Launcher · Supplied " + origin.components(separatedBy: ":")[0] + " ID"
+}
+let previous = (try? records()) ?? []
+let ancestors = ProcessRef(pid: getpid()).ancestors()
+resolveParent(&run, previous, ancestors)
+if run.origin == nil && run.thread == nil && isatty(STDERR_FILENO) != 0 {
+  run.origin = "Terminal"
+  run.attribution = "Launcher · Terminal"
+}
 let signals = [SIGTERM, SIGINT, SIGHUP].map { sig -> DispatchSourceSignal in
   let source = DispatchSource.makeSignalSource(signal: sig, queue: .global())
   source.setEventHandler { if proc.isRunning { kill(proc.processIdentifier, sig) } }
