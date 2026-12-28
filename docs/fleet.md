@@ -1,10 +1,18 @@
 # Monitor paired Macs
 
-Install the v0.3 build under `~/Applications` on both Macs. Leave both menu apps running. Each Mac scans its own jobs. A single SSH connection over Tailscale exchanges both snapshots about every five seconds. Pairing is optional. There is no AgentLineage listener or cloud account.
+[Install AgentLineage v0.3.0](../README.md#install) under `~/Applications` on both Macs. Leave both menu apps running. Each Mac scans its own jobs. A single SSH connection over Tailscale exchanges both snapshots about every five seconds. Pairing is optional. There is no AgentLineage listener or cloud account.
 
 ## Pair two Macs
 
 Use two trusted accounts with existing SSH access over Tailscale. The initiating Mac needs a working SSH alias for the other Mac with a verified host key and noninteractive authentication. AgentLineage uses the existing SSH account and its permissions. It does not install keys or enable Remote Login.
+
+Connect both Macs to the same Tailscale network. Find each Mac’s Tailscale IPv4 address in the Tailscale app. In this example Laptop initiates the connection to Studio. Only Laptop needs an SSH alias. Adapt the following entry in Laptop’s `~/.ssh/config` to your existing verified connection. Use the short account name on Studio for `User`.
+
+```sshconfig
+Host studio
+    HostName 100.100.10.2
+    User studio_user
+```
 
 1. Confirm that `ssh -o BatchMode=yes -o StrictHostKeyChecking=yes studio 'echo "$SSH_CONNECTION"'` works on the initiating Mac. Replace `studio` with your SSH alias. The first and third values must be the two Macs’ Tailscale IPv4 addresses. Use an alias that connects directly without a jump host, remote command or proxy.
 2. On each Mac run `mkdir -m 700 -p "$HOME/Library/Application Support/AgentLineage/Fleet"`. In that directory create `pairing.json` with the matching example below. Replace both sample addresses, names and the SSH alias. Keep IDs consistent on both Macs. Use only letters, numbers, hyphens and underscores in IDs and aliases, starting with a letter or number.
@@ -28,6 +36,17 @@ Use two trusted accounts with existing SSH access over Tailscale. The initiating
 }
 ```
 
+## Verify the connection
+
+On each Mac, run the following checks after saving the files and reopening the menu apps.
+
+```sh
+plutil -lint "$HOME/Library/Application Support/AgentLineage/Fleet/pairing.json"
+~/Applications/AgentLineage.app/Contents/MacOS/AgentLineage --fleet
+```
+
+Expect **Sharing** and two **Online** rows with recent ages. If the app says **Not paired**, check the filename, JSON syntax, distinct IDs and Tailscale IPs. If you see **Pending**, verify the SSH command above, the installation path on the receiving Mac and the sharing toggle on both Macs. **Unresolved** means the viewing Mac lacks a local Codex title for that ID.
+
 ## What appears
 
 The menu reports the combined live count, highest CPU percentage and most severe known memory pressure among online Macs. Those peaks can come from different Macs. The machine selector filters the panel. After 16 seconds without fresh data, a peer's jobs leave the live count. Check both clocks, the pairing file, Tailscale, SSH and sharing settings if a Mac stays offline. The app retries automatically.
@@ -38,4 +57,12 @@ Each snapshot includes health samples, active jobs and up to 200 recent finished
 
 ## Notifications
 
-Open Settings on the Mac where you want notifications. Each option starts off. Allow notifications in macOS when prompted. Choose a CPU threshold from 70–100% and a duration from 15 seconds to five minutes. A sustained CPU alert rearms after a drop of five percentage points below the threshold. Critical memory alerts rearm after pressure returns to Warning or Normal. Optional connectivity alerts fire after 30 seconds offline and again on recovery. Settings apply independently on each viewing Mac.
+Open **Settings → Notifications on this Mac** and allow notifications when macOS prompts you. Each option is off initially. Enable alerts on one viewer if you want to avoid duplicate notifications across Macs.
+
+| Alert | When it fires | When it can fire again |
+| --- | --- | --- |
+| Sustained CPU usage | Choose 70–100% in five-point steps for 15, 30, 60, 120 or 300 seconds. The default is 90% for 60 seconds. | CPU drops at least five percentage points below the threshold. |
+| Critical memory pressure | macOS reports Critical. | Pressure returns to Warning or Normal. |
+| Connectivity | A paired Mac has been offline for 30 seconds after its readings expire. | A recovery notification follows when it returns. |
+
+If alerts are enabled but silent, check **System Settings → Notifications → AgentLineage** on the viewing Mac.

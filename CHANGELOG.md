@@ -1,11 +1,31 @@
 # Release notes
 
-## v0.3.0 — Paired Macs (unpublished)
+## v0.3.0 — Paired Macs and configurable notifications
 
-- Monitor directly paired Macs in one menu with per-machine health, sync age, live jobs and recent history.
-- Use an existing trusted SSH connection over Tailscale. Pause sharing from Settings. Offline peers leave the live count automatically.
-- Opt into sustained CPU, critical pressure and connectivity notifications separately on each viewer.
-- [Pairing, shared fields and alert settings](docs/fleet.md)
+Monitor Claude Code, Codex and Antigravity across paired Macs from either menu bar. See which Mac is busy, follow each job to its parent conversation and choose where to receive alerts.
+
+[Download for Apple silicon](https://github.com/damian-wolfgram/AgentLineage/releases/download/v0.3.0/AgentLineage-0.3.0-macOS-arm64.zip) · [Installation](https://github.com/damian-wolfgram/AgentLineage/blob/v0.3.0/README.md#install) · [Pair Macs over Tailscale](https://github.com/damian-wolfgram/AgentLineage/blob/v0.3.0/docs/fleet.md) · [Provider setup](https://github.com/damian-wolfgram/AgentLineage/blob/v0.3.0/docs/setup.md)
+
+### What changed
+
+- Filter Live and History by Mac. Each machine shows its CPU trend, memory pressure, live jobs and last sync.
+- Exchange snapshots over one existing SSH connection on Tailscale. Stale peers leave the live count after 16 seconds and reconnect automatically.
+- Choose a CPU threshold and duration, enable critical memory alerts, or get notified when a paired Mac goes offline and returns. [Notification settings](https://github.com/damian-wolfgram/AgentLineage/blob/v0.3.0/docs/fleet.md#notifications) start off on each viewer.
+- Check sync status with `~/Applications/AgentLineage.app/Contents/MacOS/AgentLineage --fleet`.
+
+Pairing is optional. Shared metadata includes task labels, project names and session IDs. Prompts, responses and full paths stay local. Conversation titles appear when the viewing Mac has the matching Codex entry.
+
+### Install or upgrade
+
+The download requires Apple silicon and macOS 14 or later. The app is ad hoc signed and has not been notarized by Apple. If macOS blocks it, [build from source](https://github.com/damian-wolfgram/AgentLineage/blob/v0.3.0/README.md#build-from-source).
+
+Download [SHA256SUMS.txt](https://github.com/damian-wolfgram/AgentLineage/releases/download/v0.3.0/SHA256SUMS.txt) beside the ZIP and run `shasum -a 256 -c SHA256SUMS.txt`. Quit the menu app, replace it in `~/Applications` and reopen it. Existing jobs continue running. Keep the launcher link and provider hooks.
+
+### Validation
+
+Tested two-way sync, parent IDs, offline expiry and reconnection on two Macs over Tailscale. Automated tests cover privacy filtering, alert timing, recovery and deduplication. Delivery of macOS notification banners has not been verified.
+
+[Full changes since v0.2.1](https://github.com/damian-wolfgram/AgentLineage/compare/v0.2.1...v0.3.0)
 
 ## v0.2.1 — CPU and memory pressure
 
