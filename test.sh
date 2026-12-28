@@ -1,0 +1,7 @@
+#!/bin/bash
+set -eu
+cd "$(dirname "$0")"
+t=$(mktemp -d)
+trap 'rm -f "$t/tests"; rmdir "$t"' EXIT
+swiftc -module-cache-path "${SWIFT_CACHE:-$TMPDIR/agentlineage-cache}" Sources/Core.swift Tests/main.swift -o "$t/tests"
+"$t/tests"
