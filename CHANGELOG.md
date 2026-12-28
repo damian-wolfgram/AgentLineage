@@ -1,5 +1,32 @@
 # Release notes
 
+## v0.2.1 — CPU and memory pressure
+
+AgentLineage now shows how busy your Mac is alongside the number of active agents. Open the menu to see the last minute of CPU activity while you check jobs from Claude Code, Codex and Antigravity.
+
+[Download AgentLineage for Apple silicon](https://github.com/damian-wolfgram/AgentLineage/releases/download/v0.2.1/AgentLineage-0.2.1-macOS-arm64.zip) · [Install or build from source](https://github.com/damian-wolfgram/AgentLineage/blob/v0.2.1/README.md#install) · [Provider setup](https://github.com/damian-wolfgram/AgentLineage/blob/v0.2.1/docs/setup.md)
+
+### What changed
+
+- Read total CPU usage across all cores and the macOS memory pressure level in the menu bar.
+- Open Live or History to see a one-minute chart. Each bar represents about three seconds. The newest sample appears on the right.
+- Turn off **Show CPU and memory in menu bar** in Settings to keep the compact job count. The chart stays available in the panel.
+- Run `~/Applications/AgentLineage.app/Contents/MacOS/AgentLineage --health` for a one-second reading in Terminal.
+
+The indicators reflect the whole Mac. CPU samples stay in memory and reset after a long gap. Monitoring makes no model calls and does not change process priorities.
+
+### Install or upgrade
+
+Requires macOS 14 or later. The downloadable ZIP is for Apple silicon. It is ad hoc signed and has not been notarized by Apple. If macOS blocks it, use the source build instructions.
+
+To upgrade, quit AgentLineage, replace the app in `~/Applications`, then reopen it. Existing jobs continue running. Keep your launcher link, Claude hooks and provider settings. To verify the ZIP, download `SHA256SUMS.txt` into the same folder and run `shasum -a 256 -c SHA256SUMS.txt`.
+
+### Validation
+
+Tested on two Apple silicon Macs. CPU readings agreed with macOS within one percentage point in the installation checks, and the pressure levels matched. Automated tests cover CPU counter rollover, missing readings, history limits, wake-up gaps and all pressure states.
+
+[Full changes since v0.2.0](https://github.com/damian-wolfgram/AgentLineage/compare/v0.2.0...v0.2.1)
+
 ## v0.2.0 — Claude, Codex and Antigravity
 
 AgentLineage now follows local headless jobs across three providers. Open the menu to see the parent conversation, narrow the list to a project, and find the report after a job finishes.

@@ -1,38 +1,53 @@
-![AgentLineage — Follow headless jobs across Claude, Codex and Antigravity.](docs/agentlineage.png)
+![AgentLineage — Track agents, CPU usage and memory pressure on your Mac.](docs/agentlineage.png)
 
 # AgentLineage
 
-**See which conversation started each background job.** AgentLineage puts a live count in the Mac menu bar. Click it to find a task, see its parent, or open its working folder and report. Monitoring runs locally and makes no model calls.
+**Track Claude Code, Codex and Antigravity from the Mac menu bar.** See how many jobs are running, which conversation started each one, and whether your Mac has room for more work. Monitoring runs locally and makes no model calls.
 
-[Download v0.2.0 for Apple silicon](https://github.com/damian-wolfgram/AgentLineage/releases/download/v0.2.0/AgentLineage-0.2.0-macOS-arm64.zip) · [Build from source](#build-from-source) · [Provider setup](#provider-setup) · [Release notes](https://github.com/damian-wolfgram/AgentLineage/releases/tag/v0.2.0)
+[Download v0.2.1 for Apple silicon](https://github.com/damian-wolfgram/AgentLineage/releases/download/v0.2.1/AgentLineage-0.2.1-macOS-arm64.zip) · [Build from source](#build-from-source) · [Provider setup](#provider-setup) · [Release notes](https://github.com/damian-wolfgram/AgentLineage/releases/tag/v0.2.1)
 
 <p align="center">
-  <img src="docs/live.png" width="46%" alt="Live view with a Codex job, its Claude child and an Antigravity subagent">
-  <img src="docs/history.png" width="46%" alt="Dark mode history showing a completed review, its parent thread and an unsuccessful test">
+  <img src="docs/live.png" width="46%" alt="Live view showing 87% CPU, a memory pressure warning and three jobs across providers">
+  <img src="docs/history.png" width="46%" alt="Dark mode history showing normal memory pressure, 38% CPU and an expanded job">
 </p>
 
 *Sample jobs in light and dark mode. Filter by provider, project or conversation. Expand a row to see how AgentLineage identified the parent.*
+
+## CPU and memory pressure
+
+The CPU percentage covers all cores on this Mac. The chart shows up to one minute of activity, with a new sample every three seconds and the latest on the right. Samples stay in memory and reset after a long gap.
+
+| Menu bar | macOS memory pressure |
+| --- | --- |
+| MEM ✓ | Normal |
+| MEM ⚠ | Warning |
+| MEM ‼ | Critical |
+| MEM ? | Reading unavailable |
+
+These indicators cover the whole system, including apps outside AgentLineage. They never change how jobs are scheduled. To keep just the job count in the menu bar, turn off **Settings → Show CPU and memory in menu bar**. Both readings remain in the panel.
+
+For a one-second sample in Terminal, run `~/Applications/AgentLineage.app/Contents/MacOS/AgentLineage --health`.
 
 ## Install
 
 Requires macOS 14 or later. Choose the download or source build, then set up the launcher. Install and sign in to only the provider CLIs you plan to use.
 
-**Upgrading from v0.1?** Quit AgentLineage before replacing the app. Running jobs continue independently. Existing records and Claude launcher commands still work. Keep the existing launcher link if it points to the same app.
+**Upgrading from v0.2.0 or v0.1?** Quit AgentLineage before replacing the app. Running jobs continue independently. Existing history, provider settings and Claude hooks carry over. Keep the existing launcher link if it points to the same app.
 
 ### Apple silicon download
 
-1. Download the [Mac ZIP](https://github.com/damian-wolfgram/AgentLineage/releases/download/v0.2.0/AgentLineage-0.2.0-macOS-arm64.zip) and expand it in Finder.
+1. Download the [Mac ZIP](https://github.com/damian-wolfgram/AgentLineage/releases/download/v0.2.1/AgentLineage-0.2.1-macOS-arm64.zip) and expand it in Finder.
 2. Move `AgentLineage.app` to the Applications folder in your home directory (`~/Applications`). Create the folder if needed.
-3. Open the app. Look for the connected dots and a number in the menu bar.
+3. Open the app. Look for the connected dots, job count and system readings in the menu bar.
 
-The ZIP is ad hoc signed and has not been notarized by Apple. If macOS blocks it, build from source below. The [release](https://github.com/damian-wolfgram/AgentLineage/releases/tag/v0.2.0) includes a SHA-256 checksum.
+The ZIP is ad hoc signed and has not been notarized by Apple. If macOS blocks it, build from source below. The [release](https://github.com/damian-wolfgram/AgentLineage/releases/tag/v0.2.1) includes a SHA-256 checksum.
 
 ### Build from source
 
 Use a recent Swift toolchain and the macOS SDK. The build targets the architecture of your Mac. Run these commands from a local folder outside cloud storage.
 
 ```sh
-git clone --branch v0.2.0 --depth 1 https://github.com/damian-wolfgram/AgentLineage.git
+git clone --branch v0.2.1 --depth 1 https://github.com/damian-wolfgram/AgentLineage.git
 cd AgentLineage
 ./test.sh
 ./build.sh
@@ -70,12 +85,6 @@ The following examples invoke the providers and can consume usage. Run the Codex
 ```
 
 Check **History** for each label after the command finishes. A job started directly in Terminal may have no parent conversation. To verify a conversation link, launch it from that conversation. See the [setup and verification guide](docs/setup.md) for hook configuration, Codex instructions and live subagent checks.
-
-## System indicators in v0.2.1
-
-The menu bar shows the live count, system-wide CPU usage across all cores and macOS memory pressure for this Mac. **MEM ✓** means normal, **⚠** means warning, **‼** means critical and **?** means unavailable. These readings do not change job scheduling.
-
-Open the menu for a one-minute CPU chart with the newest sample on the right. Samples are taken every three seconds, kept in memory and reset after a long gap. To keep only the job count in the menu bar, disable **Show CPU and memory in menu bar** in Settings. The panel still displays both readings. Use `~/Applications/AgentLineage.app/Contents/MacOS/AgentLineage --health` for a one-second sample.
 
 ## Reading the menu
 
