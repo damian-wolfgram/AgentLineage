@@ -2,72 +2,88 @@
 
 # AgentLineage
 
-AgentLineage puts the number of live local jobs in the Mac menu bar. Click to see which conversation started each task, filter by provider or project, and open a job’s folder or report. The monitor makes no model calls.
+**See which conversation started each background job.** AgentLineage puts a live count in the Mac menu bar. Click it to find a task, see its parent, or open its working folder and report. Monitoring runs locally and makes no model calls.
 
-**v0.2 local preview** · [Install](#install) · [Launch jobs](#launch-jobs) · [Tracking details](docs/tracking.md) · [MIT license](LICENSE)
+[Download v0.2.0 for Apple silicon](https://github.com/damian-wolfgram/AgentLineage/releases/download/v0.2.0/AgentLineage-0.2.0-macOS-arm64.zip) · [Build from source](#build-from-source) · [Provider setup](#provider-setup) · [Release notes](https://github.com/damian-wolfgram/AgentLineage/releases/tag/v0.2.0)
 
 <p align="center">
-  <img src="docs/live.png" width="46%" alt="Provider, project and conversation filters with three running jobs">
-  <img src="docs/history.png" width="46%" alt="Expanded job details and actions in the history tab">
+  <img src="docs/live.png" width="46%" alt="Live view with a Codex job, its Claude child and an Antigravity subagent">
+  <img src="docs/history.png" width="46%" alt="Dark mode history showing a completed review, its parent thread and an unsuccessful test">
 </p>
 
-*Fictional examples in light and dark mode.*
-
-## What shows up
-
-| Provider | Detected automatically | Optional integration |
-| --- | --- | --- |
-| Claude Code | Local print-mode jobs and SDK CLI sessions | Claude hooks for individual subagents |
-| Codex | Local `codex exec` and `codex e` | Inherited Codex thread ID via the launcher |
-| Antigravity | Local `agy -p`, `--print` and `--prompt` jobs | Native child conversations when compatible local summaries exist |
-
-Raw jobs may show a folder or parent process instead of a task name. Use the launcher to capture a task label, exact exit status and available parent IDs. Existing v0.1 commands and records still work.
+*Sample jobs in light and dark mode. Filter by provider, project or conversation. Expand a row to see how AgentLineage identified the parent.*
 
 ## Install
 
-Build locally on a Mac with macOS 14 or later, a recent Swift toolchain and the macOS SDK. Install whichever provider CLIs you use separately. This preview is built from source and signed locally.
+Requires macOS 14 or later. Choose the download or source build, then set up the launcher. Install and sign in to only the provider CLIs you plan to use.
+
+**Upgrading from v0.1?** Quit AgentLineage before replacing the app. Running jobs continue independently. Existing records and Claude launcher commands still work. Keep the existing launcher link if it points to the same app.
+
+### Apple silicon download
+
+1. Download the [Mac ZIP](https://github.com/damian-wolfgram/AgentLineage/releases/download/v0.2.0/AgentLineage-0.2.0-macOS-arm64.zip) and expand it in Finder.
+2. Move `AgentLineage.app` to the Applications folder in your home directory (`~/Applications`). Create the folder if needed.
+3. Open the app. Look for the connected dots and a number in the menu bar.
+
+The ZIP is ad hoc signed and has not been notarized by Apple. If macOS blocks it, build from source below. The [release](https://github.com/damian-wolfgram/AgentLineage/releases/tag/v0.2.0) includes a SHA-256 checksum.
+
+### Build from source
+
+Use a recent Swift toolchain and the macOS SDK. The build targets the architecture of your Mac. Run these commands from a local folder outside cloud storage.
 
 ```sh
+git clone --branch v0.2.0 --depth 1 https://github.com/damian-wolfgram/AgentLineage.git
+cd AgentLineage
 ./test.sh
 ./build.sh
-mkdir -p ~/Applications ~/.local/bin
+mkdir -p ~/Applications
 ditto --noextattr build/AgentLineage.app ~/Applications/AgentLineage.app
-ln -s ~/Applications/AgentLineage.app/Contents/Resources/agentlineage ~/.local/bin/agentlineage
 open ~/Applications/AgentLineage.app
 ```
 
-Look for the connected dots and a number in the menu bar. **Settings → Open at login** is optional. If signing fails in a synced folder, build in a local folder outside cloud storage.
+### Set up the launcher
 
-Run the install commands from the extracted v0.2 source directory. For upgrades, quit the menu app before replacing the bundle. Keep the existing symlink if it already points at the launcher. Quitting the monitor leaves jobs running.
-
-## Launch jobs
-
-The launcher takes a short task name, an optional report path and the provider’s normal arguments after `--`. These examples invoke providers and can consume usage.
+Automatic discovery starts when the app opens. The launcher adds task labels, exit codes and available parent IDs. It also records short jobs that might finish between scans.
 
 ```sh
-~/.local/bin/agentlineage "Check accessibility" -- -p < brief.md
-~/.local/bin/agentlineage --provider codex "Review tests" -- exec "Review test coverage"
-~/.local/bin/agentlineage --provider agy "Check documentation" -- -p "Check the README examples"
+mkdir -p ~/.local/bin
+ln -s ~/Applications/AgentLineage.app/Contents/Resources/agentlineage ~/.local/bin/agentlineage
+~/Applications/AgentLineage.app/Contents/MacOS/AgentLineage --status
 ```
 
-To link an output file, run `~/.local/bin/agentlineage "Review navigation" review.md -- -p < brief.md > review.md`. The shell writes the file. The launcher keeps stdin, stdout, stderr and process exit status.
+If the link already exists, inspect it with `ls -l ~/.local/bin/agentlineage` before changing it. The status command shows the counts and up to 25 rows without starting a provider. **Settings → Open at login** is optional.
 
-For Codex, add this instruction to `~/.codex/AGENTS.md` and ask running sessions to reread it.
+## Provider setup
 
-> For authorized local headless CLI launches, use `~/.local/bin/agentlineage --provider PROVIDER "Short task label" -- ARGS`. Replace PROVIDER with claude, codex or agy. Preserve the original arguments, working directory, inherited CODEX_THREAD_ID, permissions and streams. Use non-sensitive labels of at most 120 characters. Do not repeat work just to register a job.
+| Provider | Automatic discovery | For more detail |
+| --- | --- | --- |
+| [Claude Code](docs/setup.md#claude-code) | Print mode and local SDK CLI sessions | Add start and stop hooks for subagents sharing a process. |
+| [Codex](docs/setup.md#codex) | Local `codex exec` and `codex e` | Preserve the originating Codex thread ID across launches. |
+| [Antigravity](docs/setup.md#antigravity) | Local `agy` print mode and compatible native child records | Match child IDs to the exact launch with structured events. |
 
-**Settings → Copy hook configuration** provides optional Claude subagent hooks. [Read the integration guide](docs/tracking.md) before merging them into Claude settings.
+The following examples invoke the providers and can consume usage. Run the Codex example from a trusted Git repository.
 
-## Activity and history
+```sh
+~/.local/bin/agentlineage "Claude check" -- -p --tools "" "Reply only with OK."
+~/.local/bin/agentlineage --provider codex "Codex check" -- exec --sandbox read-only "Reply only with OK."
+~/.local/bin/agentlineage --provider agy "Antigravity check" -- --output-format stream-json -p "Reply only with OK."
+```
 
-Use **Live** and **History** to see active jobs or the previous seven days. Expand a row for its attribution source, process details and available links. **Codex ↗** requests the original thread from the local URL handler. Copy the thread ID if navigation is unsupported. A zero exit means the process completed successfully. **Ended** means no exit code was available.
+Check **History** for each label after the command finishes. A job started directly in Terminal may have no parent conversation. To verify a conversation link, launch it from that conversation. See the [setup and verification guide](docs/setup.md) for hook configuration, Codex instructions and live subagent checks.
 
-To inspect the count and up to 25 jobs from Terminal, run `~/Applications/AgentLineage.app/Contents/MacOS/AgentLineage --status`.
+## Reading the menu
+
+- **Live** counts observed jobs and subagents. A parent and child can both appear. Processes can remain live while idle.
+- **History** covers seven days. Completed means exit code zero. Ended means the exit code was unavailable. Antigravity native rows use reported activity and estimated freshness.
+- **Codex ↗** asks your desktop client to open the conversation. Use **Copy thread ID** if the client cannot navigate there.
+- **Reveal report** becomes available when a registered report exists. For example, `~/.local/bin/agentlineage "Review navigation" review.md -- -p < brief.md > review.md` links the output file written by your shell.
+
+Remote jobs, unsupported internal agents and short unregistered jobs may be missing. Folder matches are marked inferred. [How tracking works](docs/tracking.md) explains the evidence and limits for each provider.
 
 ## Privacy and removal
 
-Job records in `~/Library/Application Support/AgentLineage/Runs` can include labels, paths, process information, model, parent IDs and timestamps. The monitor does not archive prompt bodies or responses. Keep private content out of labels, screenshots and public issues.
+AgentLineage stores local records under `~/Library/Application Support/AgentLineage/Runs`. They can include task labels, paths, provider and model names, process details, IDs and timestamps. The monitor does not archive prompt bodies or replies. Use non-sensitive labels and redact screenshots and status output before sharing.
 
-To uninstall, disable Open at Login, remove any AgentLineage hooks and launch instructions, quit the monitor, remove the launcher symlink and move the app to Trash. Delete the Runs folder separately to discard local records.
+To uninstall, disable Open at Login, remove the AgentLineage hook entries and any launch instructions you added, then quit the app. Remove its launcher symlink and move the app to Trash. Delete the Runs folder separately if you want to discard local history.
 
-[Contributing](CONTRIBUTING.md) · [MIT](LICENSE) · Independent project by [Damian Wolfgram](https://github.com/damian-wolfgram).
+[Contributing](CONTRIBUTING.md) · [MIT license](LICENSE) · Independent project by [Damian Wolfgram](https://github.com/damian-wolfgram)
