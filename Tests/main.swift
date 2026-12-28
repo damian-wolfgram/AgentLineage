@@ -476,3 +476,16 @@ do {
   precondition(Snapshot.decode(broken,device) == nil)
   print("PASS · per-Mac versions, check and retry schedules, delayed and manual installs, legacy peers and invalid versions")
 }
+
+do {
+  let scheduled = MacUpdate(version: "0.5.2", checked: 50, target: "0.5.3", phase: .scheduled,
+    nextCheck: 21650, installAfter: 950)
+  let live = scheduled.diagnostic(fresh: true)
+  precondition(live.contains("scheduled v0.5.3") && live.contains("install after 1970-01-01T00:15:50Z"))
+  let offline = scheduled.diagnostic(fresh: false)
+  precondition(offline.contains("last known") && !offline.contains("0.5.3") && !offline.contains("install"))
+  let queued = MacUpdate(version: "0.5.2", checked: 50, target: "0.5.3", phase: .pending,
+    nextCheck: 21650, installAfter: nil).diagnostic(fresh: true)
+  precondition(queued.contains("pending v0.5.3") && !queued.contains("next check"))
+  print("PASS · fleet update diagnostics, scheduled deadline and offline suppression")
+}

@@ -1,5 +1,21 @@
 # Release notes
 
+## v0.5.3 — Paired update status in Terminal
+
+Check update progress across paired Macs without opening the menu. Run this read-only command on a Mac with sharing enabled.
+
+```sh
+~/Applications/AgentLineage.app/Contents/MacOS/AgentLineage --fleet-updates
+```
+
+The command reads the same snapshots as **Macs → All Macs**. It shows the running version and last successful check, distinguishes a queued install from a scheduled update and hides stale schedules for offline peers. Terminal times are UTC. The Macs tab uses local time.
+
+Automatic installation still uses the 15-minute receiving Mac delay. With both update switches enabled, v0.5.0 and later can pick up the signed patch automatically.
+
+[Download for Apple silicon](https://github.com/damian-wolfgram/AgentLineage/releases/download/v0.5.3/AgentLineage-0.5.3-macOS-arm64.zip) · [Update instructions](https://github.com/damian-wolfgram/AgentLineage/blob/v0.5.3/docs/updates.md#check-paired-macs-in-terminal)
+
+Requires macOS 14 or later. The app is ad hoc signed and has no Apple notarization.
+
 ## v0.5.2 — Per-Mac update status
 
 Open **Macs → All Macs** to compare the running AgentLineage version, last successful GitHub check and update status on each Mac. You can also select a single Mac. Times appear in the viewing Mac’s time zone.

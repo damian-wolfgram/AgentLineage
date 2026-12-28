@@ -47,6 +47,16 @@ To request a fresh check, open **Settings → Updates → Check for Updates Now*
 
 If a peer shows jobs and health but no update details, check its installed version. Older releases can still share jobs and health. When a Mac goes offline, the viewer hides its schedule until fresh data arrives.
 
+### Check paired Macs in Terminal
+
+On v0.5.3 or later, use the following read-only command on an actively paired Mac.
+
+```sh
+~/Applications/AgentLineage.app/Contents/MacOS/AgentLineage --fleet-updates
+```
+
+It prints the last shared state for each Mac with UTC timestamps. A scheduled update includes the earliest install time. A pending update is waiting to install. Offline entries omit schedules. This command does not contact GitHub or trigger installation.
+
 ## On paired Macs
 
 Each Mac checks GitHub directly. When updates are automatic, the receiving Mac waits 15 minutes from first discovering the release. Paired monitors announce their intent to install for at least 12 seconds and defer to a peer already updating. Simultaneous announcements use the device IDs to decide which goes first. Coordination is best effort while disconnected. A manual installation skips the paired delay. The snapshot includes an intent timestamp and a display-only summary of the running version, target version, status and update times. No GitHub token or remote installation command is required.

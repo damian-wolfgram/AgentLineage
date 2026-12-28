@@ -230,3 +230,21 @@ struct MacUpdate: Codable, Equatable {
       nextCheck: next, installAfter: after)
   }
 }
+
+extension MacUpdate {
+  // Keep stale schedules out of diagnostics, just as the Macs tab does.
+  func diagnostic(fresh: Bool) -> String {
+    let iso = ISO8601DateFormatter()
+    func time(_ t: Double) -> String { iso.string(from: Date(timeIntervalSince1970: t)) }
+    var fields = ["v" + version, "last checked " + (checked.map(time) ?? "never")]
+    guard fresh else { return "last known · " + fields.joined(separator: " · ") }
+    fields.append(phase.rawValue + (target.map { " v" + $0 } ?? ""))
+    if let after = installAfter {
+      fields.append("install after " + time(after))
+    } else if phase != .checking && phase != .installing && phase != .pending {
+      fields.append(nextCheck.map { (phase == .retry ? "retry " : "next check ") + time($0) }
+        ?? "auto-checks off")
+    }
+    return fields.joined(separator: " · ")
+  }
+}

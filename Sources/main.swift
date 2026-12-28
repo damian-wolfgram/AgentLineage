@@ -124,6 +124,21 @@ if CommandLine.arguments.contains("--update-status") {
   }
   exit(0)
 }
+if CommandLine.arguments.contains("--fleet-updates") {
+  guard let pair = Pairing.load(), pair.enabled else {
+    print("No active pairing. Use --update-status for this Mac.")
+    exit(1)
+  }
+  let now = Date().timeIntervalSince1970
+  for device in [pair.local] + pair.peers {
+    guard let snapshot = Snapshot.read(device), let update = snapshot.appUpdate else {
+      print(device.id, "Update details unavailable")
+      continue
+    }
+    print(device.id, update.diagnostic(fresh: snapshot.fresh(now)))
+  }
+  exit(0)
+}
 if CommandLine.arguments.contains("--fleet") {
   guard let pair = Pairing.load() else {
     print("Not paired")
