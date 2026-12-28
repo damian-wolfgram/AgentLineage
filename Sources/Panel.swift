@@ -18,6 +18,20 @@ final class Feed: ObservableObject {
       update?(warning.isEmpty ? live.count : -1)
     }
   }
+  let reader = UsageReader()
+  @Published var localUsage: UsageReport?
+  @Published var reading = false
+  var lastRead = 0.0
+  var thresholds =
+    (try? JSONDecoder().decode(
+      ThresholdLog.self, from: UserDefaults.standard.data(forKey: "quota-sent") ?? Data()))
+    ?? ThresholdLog()
+  @Published var levels = UserDefaults.standard.array(forKey: "quota-levels") as? [Int] ?? [] {
+    didSet {
+      UserDefaults.standard.set(levels, forKey: "quota-levels")
+      authorize()
+    }
+  }
   var pair = Pairing.load()
   var localRows = [Run]()
   var lastWrite: Double = 0
@@ -167,7 +181,7 @@ struct Panel: View {
   @LocalState var history = false
   @LocalState var selected: String? = nil
   @LocalState private var query = ""
-  @LocalState private var settings = false
+  @LocalState var page: Page = .agents
   @LocalState private var login = SMAppService.mainApp.status == .enabled
   @LocalState private var message = ""
   @LocalState private var provider = ""
@@ -273,11 +287,11 @@ struct Panel: View {
     }.padding(.horizontal, 3).padding(.top, 6)
   }
   var panelHeight: CGFloat {
-    if settings || feed.pair != nil {
-      return min(646, (NSScreen.main?.visibleFrame.height ?? 720) - 55)
+    if page != .agents || feed.pair != nil {
+      return min(page == .usage ? 735 : 646, (NSScreen.main?.visibleFrame.height ?? 720) - 55)
     }
     if rows.isEmpty { return 384 }
-    var total = 283 + groups.count * 32 + rows.count * (history ? 81 : 68)
+    var total = 332 + groups.count * 32 + rows.count * (history ? 81 : 68)
     if selected != nil { total += 130 }
     if rows.count > 3 || !query.isEmpty { total += 40 }
     return CGFloat(min(584, total))
@@ -293,31 +307,33 @@ struct Panel: View {
           in: RoundedRectangle(cornerRadius: 11))
         VStack(alignment: .leading, spacing: 2) {
           Text("AgentLineage").font(.system(size: 17, weight: .bold))
-          Text("Headless agent monitor").foregroundStyle(.secondary).font(.caption)
+          Text(
+            "\(feed.live.count) live · "
+              + (feed.pair == nil
+                ? "This Mac" : "\(feed.machines.filter{$0.health != nil}.count) Macs online")
+          ).foregroundStyle(.secondary).font(.caption)
         }
         Spacer()
         Button {
           feed.refresh()
+          if page == .usage { feed.refreshUsage(force: true) }
         } label: {
           Image(systemName: "arrow.clockwise")
         }.help("Refresh")
-        Button {
-          message = ""
-          settings.toggle()
-        } label: {
-          Image(systemName: settings ? "xmark.circle.fill" : "gearshape")
-        }.help("Settings")
-      }.buttonStyle(.borderless).padding(17)
+      }.buttonStyle(.borderless).padding(15)
+      Pages(page: $page)
       Divider()
-      if !settings {
+      if page == .usage {
+        UsagePanel(feed: feed, machine: $machine)
+      } else if page == .macs {
         if feed.pair != nil {
           FleetView(feed: feed, machine: $machine)
         } else {
           HealthView(health: feed.health)
+          Text("This Mac · No peers paired").foregroundStyle(.secondary)
+          Spacer()
         }
-        Divider()
-      }
-      if settings {
+      } else if page == .settings {
         ScrollView {
           VStack(alignment: .leading, spacing: 16) {
             Text("Preferences").font(.headline)
@@ -337,6 +353,7 @@ struct Panel: View {
             Toggle("Show CPU and memory in menu bar", isOn: $feed.showHealth)
             Divider()
             AlertView(feed: feed)
+            QuotaControls(feed: feed)
             Divider()
             Text("Claude subagents").font(.headline)
             Text(
@@ -364,6 +381,17 @@ struct Panel: View {
           }.frame(maxWidth: .infinity, alignment: .leading).padding(20)
         }
       } else {
+        if feed.pair != nil {
+          HStack {
+            DevicePicker(feed: feed, machine: $machine)
+            Spacer()
+            let h =
+              machine.isEmpty ? feed.summary : feed.machines.first { $0.id == machine }?.health
+            Text(h?.summary ?? "Offline").font(.caption).foregroundStyle(.secondary)
+          }.padding(.horizontal, 16).padding(.top, 10)
+        } else {
+          HealthView(health: feed.health)
+        }
         Picker("", selection: $history) {
           Text("Live  \(scoped(feed.live).count)").tag(false)
           Text("History  \(scoped(feed.history).count)").tag(true)

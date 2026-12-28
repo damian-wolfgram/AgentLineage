@@ -86,11 +86,14 @@ struct SharedJob: Codable {
   }
 }
 struct Snapshot: Codable {
+  var usage: UsageReport?
   let version: Int, source: String, time: Double, cpu: Int?, pressure: String, samples: [Int],
     jobs: [SharedJob]
   init(
-    _ device: Device, _ health: Health, _ rows: [Run], at now: Double = Date().timeIntervalSince1970
+    _ device: Device, _ health: Health, _ rows: [Run],
+    at now: Double = Date().timeIntervalSince1970, usage: UsageReport? = nil
   ) {
+    self.usage = usage
     version = 1
     source = device.id
     time = now
@@ -115,6 +118,7 @@ struct Snapshot: Codable {
   static func decode(_ data: Data, _ device: Device) -> Snapshot? {
     guard data.count <= 1_048_576, let s = try? JSONDecoder().decode(Self.self, from: data),
       (0...1e11).contains(s.time), s.source == device.id, s.version == 1,
+      s.usage?.validReport != false,
       s.samples.count <= 20, (s.samples + [s.cpu ?? 0]).allSatisfy({ (0...100).contains($0) }),
       s.jobs.count <= 1500, Set(s.jobs.map { $0.id }).count == s.jobs.count,
       s.jobs.allSatisfy({

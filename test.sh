@@ -3,5 +3,5 @@ set -eu
 cd "$(dirname "$0")"
 t=$(mktemp -d)
 trap 'rm -f "$t/tests"; rmdir "$t"' EXIT
-swiftc -module-cache-path "${SWIFT_CACHE:-$TMPDIR/agentlineage-cache}" Sources/Core.swift Sources/Discovery.swift Sources/Health.swift Sources/Fleet.swift Tests/main.swift -o "$t/tests"
+swiftc -module-cache-path "${SWIFT_CACHE:-$TMPDIR/agentlineage-cache}" Sources/Core.swift Sources/Discovery.swift Sources/Health.swift Sources/Fleet.swift Sources/Usage.swift Tests/main.swift -o "$t/tests"
 "$t/tests"

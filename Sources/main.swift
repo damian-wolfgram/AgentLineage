@@ -9,6 +9,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
   var sampler = HealthSampler()
   func tick() {
     feed.health = sampler.sample()
+    feed.refreshUsage()
     feed.update?(feed.warning.isEmpty ? feed.live.count : -1)
     feed.refresh()
   }
@@ -98,6 +99,19 @@ if CommandLine.arguments.contains("--fleet") {
         titles[r.group] != nil ? "indexed" : "unresolved")
     }
   }
+  exit(0)
+}
+if CommandLine.arguments.contains("--usage") {
+  guard let pair = Pairing.load() else { exit(1) }
+  let now = Date()
+  let reports = ([pair.local] + (pair.enabled ? pair.peers : [])).compactMap { d -> UsageReport? in
+    guard let s = Snapshot.read(d), s.fresh(now.timeIntervalSince1970) else { return nil }
+    return s.usage
+  }
+  let merged = UsageReport.merge(
+    reports, day: Calendar.current.startOfDay(for: now).timeIntervalSince1970,
+    now: now.timeIntervalSince1970)
+  print(String(decoding: try JSONEncoder().encode(merged), as: UTF8.self))
   exit(0)
 }
 if CommandLine.arguments.contains("--health") {

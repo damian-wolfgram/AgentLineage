@@ -6,6 +6,7 @@ struct Machine: Identifiable {
   let health: Health?
   let time: Double?
   let jobs: [Run]
+  var usage: UsageReport? = nil
   var id: String { device.id }
   var count: Int { jobs.filter { $0.live }.count }
   var detail: String {
@@ -36,7 +37,7 @@ extension Feed {
       paused = !active
       if active && (time - lastWrite >= 2 || time < lastWrite) {
         do {
-          try Snapshot(pair.local, health, localRows, at: time).save(pair.local)
+          try Snapshot(pair.local, health, localRows, at: time, usage: localUsage).save(pair.local)
           lastWrite = time
           syncError = ""
         } catch { syncError = "Couldn’t save this Mac’s snapshot." }
@@ -45,9 +46,10 @@ extension Feed {
         let s = active ? Snapshot.read(d) : nil
         return Machine(
           device: d, health: s?.fresh(time) == true ? s?.health : nil, time: s?.time,
-          jobs: s?.rows(d, at: time) ?? [])
+          jobs: s?.rows(d, at: time) ?? [], usage: s?.usage)
       }
     }
+    warnUsage()
     let combined = localRows + remote.flatMap { $0.jobs }
     if rows != combined { rows = combined }
     let localName = pair?.local.name ?? "This Mac"
@@ -81,7 +83,7 @@ extension Feed {
     }
   }
   func authorize() {
-    guard policy.cpu || policy.memory || policy.offline else {
+    guard !levels.isEmpty || policy.cpu || policy.memory || policy.offline else {
       notice = ""
       return
     }
@@ -134,11 +136,25 @@ struct FleetView: View {
               Spacer()
               Text(syncLabel(m)).foregroundStyle(.secondary).monospacedDigit()
             }.font(.callout).padding(.horizontal, 20).padding(.top, 8)
-            if let h = m.health { HealthView(health: h) } else { Spacer().frame(height: 10) }
+            if let h = m.health {
+              HealthView(health: h)
+              HStack {
+                ForEach(Provider.allCases, id: \.rawValue) { p in
+                  Text(
+                    p.rawValue + " · " + String(m.jobs.filter { $0.live && $0.engine == p }.count)
+                  ).font(.caption).foregroundStyle(.secondary)
+                }
+                Spacer()
+                Text(String(m.jobs.filter { !$0.live }.count) + " recent").font(.caption)
+                  .foregroundStyle(.secondary)
+              }.padding(.horizontal, 20).padding(.bottom, 15)
+            } else {
+              Spacer().frame(height: 10)
+            }
             Divider()
           }
         }
-      }.frame(height: CGFloat(min(2, list.count) * 82))
+      }.frame(maxHeight: .infinity)
     }
   }
   func syncLabel(_ m: Machine) -> String {
@@ -173,7 +189,7 @@ struct AlertView: View {
           "Share with paired Macs over Tailscale",
           isOn: Binding(get: { !feed.paused }, set: feed.setPaused))
         Text(
-          "Shares health, task labels, project names and session IDs. Each Mac checks alerts independently."
+          "Shares health, task labels, project names, session IDs and usage summaries. Each Mac checks alerts independently."
         ).foregroundStyle(.secondary).font(.caption).fixedSize(horizontal: false, vertical: true)
       }
       if !feed.notice.isEmpty { Text(feed.notice).foregroundStyle(.orange).font(.caption) }

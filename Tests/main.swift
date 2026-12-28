@@ -227,3 +227,80 @@ do {
     "PASS · peer identities, frame bounds, redaction, lineage, offline expiry, alert delay, recovery and deduplication"
   )
 }
+
+do {
+  let q = Budget(
+    provider: .codex, account: "one", window: "Weekly", left: 24, reset: 10000, sampled: 300)
+  let old = Budget(
+    provider: .codex, account: "one", window: "Weekly", left: 46, reset: 10001, sampled: 200)
+  let low = Budget(
+    provider: .codex, account: "one", window: "Weekly", left: 8, reset: 10000, sampled: 400)
+  let other = Budget(
+    provider: .codex, account: "two", window: "Weekly", left: 76, reset: 10000, sampled: 300)
+  let m = Measure(provider: .claude, model: "example", count: 1, tokens: 42)
+  let merged = UsageReport.merge(
+    [
+      UsageReport(day: 0, asOf: 300, budgets: [q], counts: [m]),
+      UsageReport(day: 0, asOf: 200, budgets: [old, other], counts: [m]),
+    ], day: 0, now: 350)
+  precondition(
+    merged.budgets.count == 2 && merged.budgets.contains(q) && merged.counts.first?.tokens == 84)
+  precondition(UsageReport.merge([merged], day: 1, now: 12000).budgets.isEmpty)
+  precondition(UsageReport.merge([merged], day: 1, now: 12000).counts.isEmpty)
+  var log = ThresholdLog()
+  precondition(log.check(old, levels: [50, 25, 10], now: 201) == 50)
+  precondition(log.check(q, levels: [50, 25, 10], now: 301) == 25)
+  precondition(log.check(q, levels: [50, 25, 10], now: 302) == nil)
+  precondition(log.check(low, levels: [50, 25, 10], now: 401) == 10)
+  precondition(log.check(other, levels: [50], now: 402) == nil)
+  var stale = ThresholdLog()
+  precondition(stale.check(q, levels: [50, 25], now: 1500) == nil)
+  let renewal = Budget(
+    provider: .codex, account: "one", window: "Weekly", left: 9, reset: 20000, sampled: 11000)
+  precondition(log.check(renewal, levels: [50, 25, 10], now: 11001) == 10)
+  precondition(log.check(renewal, levels: [50, 25, 10], now: 11002) == nil)
+  let sample = Data(
+    #"{"result":{"rateLimitsByLimitId":{"codex":{"primary":{"usedPercent":34,"windowDurationMins":300,"resetsAt":5000}}},"accountId":"private-address"}}"#
+      .utf8)
+  let c = QuotaReader.codexLimits(sample, device: "test", now: 10)
+  precondition(c.first?.left == 66 && c.first?.window == "5 hours")
+  let raw = try JSONEncoder().encode(c)
+  precondition(!String(decoding: raw, as: UTF8.self).contains("private-address"))
+  let a = QuotaReader.agyLimits(
+    Data(#"{"response":"Gemini Models\tWeekly Limit Remaining\t93%\t2027-01-01T07:33:44Z"}"#.utf8),
+    device: "example", now: 10)
+  precondition(a.first?.left == 93)
+  let cl = QuotaReader.claudeLimits(
+    Data(
+      #"{"cachedUsageUtilization":{"fetchedAtMs":3000,"utilization":{"five_hour":{"utilization":88,"resets_at":"2027-01-01T07:33:44Z"}}}}"#
+        .utf8), device: "example")
+  precondition(cl.first?.left == 12 && cl.first?.sampled == 3)
+  let counter = UsageCounter()
+  var cursor = UsageCounter.Cursor()
+  for _ in 0..<2 {
+    counter.consume(
+      Data(
+        #"{"type":"assistant","timestamp":"2026-12-01T10:00:00.000Z","message":{"model":"example","id":"same","usage":{"input_tokens":2,"cache_read_input_tokens":5,"cache_creation_input_tokens":11,"output_tokens":3}}}"#
+          .utf8), claude: true, c: &cursor)
+    counter.consume(
+      Data(
+        #"{"timestamp":"2026-12-01T10:00:00.000Z","payload":{"type":"token_count","info":{"total_token_usage":{"total_tokens":17},"last_token_usage":{"total_tokens":9}}}}"#
+          .utf8), claude: false, c: &cursor)
+  }
+  precondition(
+    counter.totals.count == 2 && counter.totals.values.map { $0.tokens }.sorted() == [9, 21])
+  print(
+    "PASS · usage readers, token accounting, shared subscriptions, stale data, 50/25/10 alerts, renewal and privacy"
+  )
+}
+
+do {
+  let data = Data(
+    #"{"cachedUsageUtilization":{"fetchedAtMs":5000,"utilization":{"seven_day":{"utilization":79,"resets_at":"2027-01-01T07:33:44Z"},"limits":[{"kind":"weekly_all","percent":80,"resets_at":"2027-01-01T07:33:44Z"},{"kind":"weekly_scoped","percent":41,"resets_at":"2027-01-01T07:33:44Z","scope":{"model":{"display_name":"Fable"}}}]}}}"#
+      .utf8)
+  let limits = QuotaReader.claudeLimits(data, device: "example")
+  precondition(
+    limits.count == 2 && limits.first { $0.window == "Weekly · Fable" }?.left == 59
+      && limits.first { $0.window == "Weekly" }?.left == 20)
+  print("PASS · Claude scoped model quota and overall weekly limit are distinct")
+}
