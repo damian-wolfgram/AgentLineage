@@ -15,7 +15,7 @@ On paired Macs, choose **Usage → All Macs** for the combined view. The selecto
 
 ## Automatic Claude refresh
 
-Automatic checks start **off**. Once enabled, v0.4.2 checks compatibility automatically after a Claude Code update. Existing users keep their refresh preference. You can always use the [manual check](#check-each-provider).
+Automatic checks start **off**. Once enabled, AgentLineage checks compatibility automatically after a Claude Code update. Existing users keep their refresh preference. You can always use the [manual check](#check-each-provider).
 
 ### Set up the checking Mac
 
@@ -32,7 +32,7 @@ Automatic checks start **off**. Once enabled, v0.4.2 checks compatibility automa
 3. In the menu app, open **Settings** and turn on **Automatically refresh Claude quota**. On two Macs sharing one subscription, enable this on both. Leave the initiating Mac awake with AgentLineage running.
 4. Open **Usage** and select **All Macs** if paired. Look for the refresh status under Claude. The checking Mac shows the last check’s token status. The receiver shows **Shared by paired Mac**.
 
-<img src="settings.png" width="390" alt="Automatic refresh enabled with compatibility results for two Claude Code versions">
+<img src="claude-compatibility.png" width="390" alt="Automatic refresh enabled with compatibility results for two Claude Code versions">
 
 ### Timing and sharing
 
@@ -90,7 +90,7 @@ Codex and Antigravity refresh roughly every five minutes. Claude uses the latest
 2. Choose **Allow** when macOS prompts you. If banners do not appear, open **System Settings → Notifications → AgentLineage**, turn on **Allow Notifications**, enable **Desktop** and choose a temporary banner style. Check Focus and screen sharing if banners are still hidden.
 3. For CPU, memory pressure and connection alerts, open **Settings → Notifications on this Mac**. [See health and connection rules](fleet.md#notifications).
 
-[View the notification controls](settings.png)
+[Configure health and connectivity notifications](fleet.md#notifications)
 
 Each Mac has its own settings. On the first fresh reading at or below a threshold, the app sends the lowest threshold reached and marks all crossed levels for that window. It rearms when the reset time advances. Enable notifications on just one viewer if you prefer one banner per event.
 

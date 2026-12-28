@@ -4,11 +4,17 @@
 
 **Track Claude Code, Codex and Antigravity from the macOS menu bar.** See which conversation started each job, how much quota remains and when it resets. Use one Mac or pair several over Tailscale.
 
-[Download v0.4.2 for Apple silicon](https://github.com/damian-wolfgram/AgentLineage/releases/download/v0.4.2/AgentLineage-0.4.2-macOS-arm64.zip) · [Install](#install) · [Build from source](#build-from-source) · [Release notes](https://github.com/damian-wolfgram/AgentLineage/releases/tag/v0.4.2)
+[Download v0.5.0 for Apple silicon](https://github.com/damian-wolfgram/AgentLineage/releases/download/v0.5.0/AgentLineage-0.5.0-macOS-arm64.zip) · [Install](#install) · [Build from source](#build-from-source) · [Release notes](https://github.com/damian-wolfgram/AgentLineage/releases/tag/v0.5.0)
 
-## Signed updates in v0.5.0 (local preview)
+## Automatic updates and rollback
 
-Open **Settings → Updates** to check GitHub, review the current version or enable automatic installation. Each Mac checks independently. Paired Macs stagger automatic installation. The previous monitor restores its bundle if the new version fails its startup check. [Setup, recovery and release signing](docs/updates.md)
+**Coming from v0.4.2 or earlier?** [Install v0.5.0 manually](#install) once on each Mac. Running agents continue independently while you replace the menu app.
+
+In **Settings → Updates**, turn on **Automatically check for updates** to check GitHub every six hours. Enable **Automatically install updates** to apply signed releases in the background. Both switches start off. You can also choose **Check for Updates Now**.
+
+Paired Macs coordinate installation when connected. The receiving Mac waits 15 minutes after discovering a release. If the replacement fails its startup check, the previous monitor restores the original app and blocks that build.
+
+[Set up updates](docs/updates.md#set-up-each-mac) · [How rollback works](docs/updates.md#automatic-rollback) · [Restore a backup](docs/updates.md#manual-recovery)
 
 ## Automatic Claude Code compatibility checks
 
@@ -29,8 +35,8 @@ If Claude reports model activity or omits required accounting, AgentLineage paus
 | [![Live jobs grouped by parent conversation](docs/agents.png)](docs/agents.png) | [![Per-Mac CPU charts, memory pressure and sync age](docs/macs.png)](docs/macs.png) |
 | [Set up providers](docs/setup.md) and filter live jobs or history by project, provider and conversation. | [Pair Macs](docs/fleet.md) and check each machine’s load and connection. |
 | **Usage** | **Settings** |
-| [![Claude refresh status, remaining quota, reset countdowns and activity](docs/usage.png)](docs/usage.png) | [![Claude Code compatibility history with two verified versions](docs/settings.png)](docs/settings.png) |
-| [Set up usage tracking](docs/usage.md) and see today’s counts alongside provider limits. | [Review compatibility](docs/usage.md#when-claude-code-updates) and [configure notifications](docs/usage.md#alerts). |
+| [![Claude refresh status, remaining quota, reset countdowns and activity](docs/usage.png)](docs/usage.png) | [![Update preferences, installed version, last check and Check for Updates Now](docs/settings.png)](docs/settings.png) |
+| [Set up usage tracking](docs/usage.md) and see today’s counts alongside provider limits. | [Manage updates](docs/updates.md), [review compatibility](docs/usage.md#when-claude-code-updates) and [configure notifications](docs/usage.md#alerts). |
 
 *Screenshots use sample data. Select an image to view it at full size.*
 
@@ -77,22 +83,22 @@ For a one-second sample in Terminal, run `~/Applications/AgentLineage.app/Conten
 
 Requires macOS 14 or later. Choose the download or source build, then set up the launcher. Install and sign in to only the provider CLIs you plan to use.
 
-**Upgrading from an earlier version?** Quit AgentLineage before replacing the app. Running jobs continue independently. Existing history, provider settings, pairings and Claude hooks carry over. Upgrade both ends of a pairing to share usage. Keep the existing launcher link if it points to the same app.
+**Manual upgrade** · Quit AgentLineage before replacing the app. Running jobs continue independently. Existing history, provider settings, pairings and Claude hooks carry over. Upgrade both ends of a pairing to share usage. Keep the existing launcher link if it points to the same app.
 
 ### Apple silicon download
 
-1. Download the [Mac ZIP](https://github.com/damian-wolfgram/AgentLineage/releases/download/v0.4.2/AgentLineage-0.4.2-macOS-arm64.zip) and expand it in Finder.
+1. Download the [Mac ZIP](https://github.com/damian-wolfgram/AgentLineage/releases/download/v0.5.0/AgentLineage-0.5.0-macOS-arm64.zip) and expand it in Finder.
 2. Move `AgentLineage.app` to the Applications folder in your home directory (`~/Applications`). Create the folder if needed.
 3. Open the app. Look for the connected dots, job count and system readings in the menu bar.
 
-The app is ad hoc signed and has not been notarized by Apple. If macOS blocks it, build from source below. The [release](https://github.com/damian-wolfgram/AgentLineage/releases/tag/v0.4.2) includes a SHA-256 checksum. Download [SHA256SUMS.txt](https://github.com/damian-wolfgram/AgentLineage/releases/download/v0.4.2/SHA256SUMS.txt) alongside the ZIP and run `shasum -a 256 -c SHA256SUMS.txt` in that folder.
+The app is ad hoc signed and has not been notarized by Apple. If macOS blocks it, build from source below. The [release](https://github.com/damian-wolfgram/AgentLineage/releases/tag/v0.5.0) includes a SHA-256 checksum. Download [SHA256SUMS.txt](https://github.com/damian-wolfgram/AgentLineage/releases/download/v0.5.0/SHA256SUMS.txt) alongside the ZIP and run `shasum -a 256 -c SHA256SUMS.txt` in that folder.
 
 ### Build from source
 
 Use a recent Swift toolchain and the macOS SDK. The build targets the architecture of your Mac. Run these commands from a local folder outside cloud storage.
 
 ```sh
-git clone --branch v0.4.2 --depth 1 https://github.com/damian-wolfgram/AgentLineage.git
+git clone --branch v0.5.0 --depth 1 https://github.com/damian-wolfgram/AgentLineage.git
 cd AgentLineage
 ./test.sh
 ./build.sh
@@ -146,6 +152,6 @@ AgentLineage stores local records under `~/Library/Application Support/AgentLine
 
 Pairing is optional. Paired Macs cache health samples, job metadata and [usage summaries](docs/usage.md#privacy-and-verification) in the Fleet folder beside Runs. [Review the shared fields and unpairing instructions](docs/fleet.md#what-appears) before connecting.
 
-To uninstall, disable Open at Login, remove the AgentLineage hook entries and any launch instructions you added, then quit the app. Remove its launcher symlink and move the app to Trash. Delete the Fleet and Runs folders separately if you want to discard local history.
+To uninstall, disable Open at Login, remove the AgentLineage hook entries and any launch instructions you added, then quit the app. Remove its launcher symlink and move the app to Trash. The Updates folder contains previous app bundles saved by the updater. Remove Updates, Fleet and Runs separately if you want to discard backups and local history.
 
 [Contributing](CONTRIBUTING.md) · [MIT license](LICENSE) · Independent project by [Damian Wolfgram](https://github.com/damian-wolfgram)

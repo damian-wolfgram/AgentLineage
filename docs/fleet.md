@@ -1,6 +1,6 @@
 # Monitor paired Macs
 
-[Install AgentLineage v0.4.2](../README.md#install) under `~/Applications` on both Macs. Leave both menu apps running. Each Mac scans its own jobs. A single SSH connection over Tailscale exchanges both snapshots about every five seconds. Pairing is optional. There is no AgentLineage listener or cloud account.
+[Install AgentLineage v0.5.0](../README.md#install) under `~/Applications` on both Macs. Leave both menu apps running. Each Mac scans its own jobs. A single SSH connection over Tailscale exchanges both snapshots about every five seconds. Pairing is optional. [Configure automatic updates on both Macs](updates.md#on-paired-macs). There is no AgentLineage listener or cloud account.
 
 ## Pair two Macs
 

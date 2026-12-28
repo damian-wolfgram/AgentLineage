@@ -4,7 +4,9 @@
 
 Install the Apple silicon app in `~/Applications/AgentLineage.app` on macOS 14 or later. Versions before 0.5.0 need one manual upgrade. Quit only the menu app, replace the bundle and reopen it. Existing launcher links can stay in place. The launcher runs independently of the monitor.
 
-Open **Settings → Updates**. Fresh installs start with both options off.
+Open **Settings → Updates**. Fresh installs start with both options off. Enable checking first to unlock automatic installation.
+
+<img src="settings.png" alt="Updates settings showing both switches enabled, the current version and the time of the last check" width="390">
 
 - **Automatically check for updates** checks the latest stable GitHub release about every six hours while the app runs. An overdue check runs after wake. Failed scheduled checks retry after 30 minutes.
 - **Automatically install updates** downloads and verifies a newer signed release, then restarts the menu app. Disable this switch to review updates first.
@@ -20,13 +22,23 @@ The section shows the running version, last successful check and status. For a r
 
 Each Mac checks GitHub directly. When updates are automatic, the receiving Mac waits 15 minutes from first discovering the release. Paired monitors announce their intent to install for at least 12 seconds and defer to a peer already updating. Simultaneous announcements use the device IDs to decide which goes first. Coordination is best effort while disconnected. A manual installation skips the paired delay. Only an intent timestamp is added to the existing snapshot. No GitHub token or remote installation command is required.
 
-## Verification and recovery
+## Automatic rollback
 
 AgentLineage checks a signed manifest with the public key embedded in the app. It requires a newer three-part version and build number, checks archive size and SHA-256 before extraction, then checks the app signature, bundle identity, version, build, launcher and update key.
 
-The old monitor keeps running during the atomic swap. The replacement must open its menu, validate the installed bundle and scan local jobs before acknowledging startup. If it fails this check, the old process swaps the original back and records the failed build to avoid retrying it. Wait for a newer build or reinstall manually. This startup check does not cover crashes after handoff, an interrupted disk write or power loss. A failed filesystem restore requires manual recovery.
+The old monitor keeps running during the atomic swap. The replacement must initialize the menu, validate the installed bundle and scan local jobs before acknowledging startup. The old monitor waits about 20 seconds for this signal. If it fails this check, the old process swaps the original back and records the failed build to avoid retrying it. Wait for a newer build or reinstall manually. This startup check does not cover crashes after handoff, an interrupted disk write or power loss. A failed filesystem restore requires manual recovery.
 
-The previous app remains in a unique subfolder of `~/Library/Application Support/AgentLineage/Updates/`. To recover manually, quit the menu app, verify the saved version and signature, and restore the complete bundle to its original path. Update signatures are separate from Apple notarization. The app is ad hoc signed and has no Apple notarization.
+## Manual recovery
+
+If the new version crashes after startup or the app reports a failed restore, use the backup from the last successful automatic installation. A first-time manual installation does not create this backup.
+
+1. Quit the AgentLineage menu app if it is running. Leave the agents and their launchers running.
+2. In Finder, press **Shift-Command-G** and enter `~/Library/Application Support/AgentLineage/Updates/`. Each successful update leaves the previous `AgentLineage.app` in a separate folder.
+3. Select the saved app and press **Command-I** to check its version. In Terminal, type `codesign --verify --deep --strict --verbose=2` followed by a space, drag the saved app into Terminal and press Return. Use only a known backup that passes verification. If none is available, download a prior version from [GitHub Releases](https://github.com/damian-wolfgram/AgentLineage/releases).
+4. Copy the entire saved app into `~/Applications` and choose **Replace**. Keep the original backup. Reopen AgentLineage and turn off **Automatically install updates** until a newer build is available.
+5. Confirm the restored version in **Settings → Updates** and check **Agents** and **Macs** for current readings.
+
+Update signatures are separate from Apple notarization. The app is ad hoc signed and has no Apple notarization.
 
 ## Release maintainer
 

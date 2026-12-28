@@ -1,5 +1,29 @@
 # Release notes
 
+## v0.5.0 — Signed automatic updates and startup rollback
+
+[Download AgentLineage for Apple silicon](https://github.com/damian-wolfgram/AgentLineage/releases/download/v0.5.0/AgentLineage-0.5.0-macOS-arm64.zip) · [Screenshots](https://github.com/damian-wolfgram/AgentLineage/blob/v0.5.0/README.md#four-tabs) · [Update and recovery guide](https://github.com/damian-wolfgram/AgentLineage/blob/v0.5.0/docs/updates.md)
+
+**Upgrading from v0.4.2 or earlier?** Install this release manually once on each Mac. Quit only the menu app, expand the ZIP, replace `~/Applications/AgentLineage.app` and reopen it. Running agents and their launchers continue independently.
+
+### Choose how to update
+
+Under **Settings → Updates**, enable automatic checks to look for stable GitHub releases every six hours. Turn on automatic installation to apply verified updates in the background. Both switches start off. **Check for Updates Now** lets you check on demand.
+
+Each Mac downloads its own update. Paired Macs coordinate when connected, and the receiving Mac waits 15 minutes after discovering a release.
+
+### Startup protection
+
+AgentLineage verifies the signed manifest, ZIP and app bundle before switching versions. If the new monitor fails its startup check, the previous monitor restores the old app and blocks the failed build. For a crash after startup, follow the [manual recovery steps](https://github.com/damian-wolfgram/AgentLineage/blob/v0.5.0/docs/updates.md#manual-recovery).
+
+We tested automatic installation and forced startup failure on two Macs with isolated signed releases. Both restored the original app byte for byte.
+
+### Download details
+
+Requires macOS 14 or later. The app is ad hoc signed and has no Apple notarization. [Build from source](https://github.com/damian-wolfgram/AgentLineage/blob/v0.5.0/README.md#build-from-source) if macOS blocks it.
+
+To verify a manual download, save the ZIP and `SHA256SUMS.txt` in the same folder and run `shasum -a 256 -c SHA256SUMS.txt` there. The updater reads `AgentLineage-update.json` automatically.
+
 ## v0.4.2 — Automatic Claude Code compatibility checks
 
 AgentLineage now checks Claude Code compatibility automatically after an update. Compatible versions can keep refreshing quota without a new AgentLineage release.
