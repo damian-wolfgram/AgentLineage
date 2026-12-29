@@ -105,6 +105,27 @@ final class Feed: ObservableObject {
     }
   }
   @Published var health = Health()
+  @Published var resources: Resources?
+  @Published var shareResourceApps = UserDefaults.standard.bool(forKey: "shareResourceApps") {
+    didSet {
+      UserDefaults.standard.set(shareResourceApps, forKey: "shareResourceApps")
+      lastWrite = 0
+      refresh()
+    }
+  }
+  private let sampler = ResourceSampler()
+  private var sampling = false
+  func refreshResources() {
+    guard !sampling else { return }
+    sampling = true
+    DispatchQueue.global(qos: .utility).async { [self] in
+      let sample = sampler.sample()
+      DispatchQueue.main.async {
+        self.resources = sample
+        self.sampling = false
+      }
+    }
+  }
   @Published var rows = [Run]()
   @Published var titles = [String: String]()
   @Published var warning = ""
@@ -382,10 +403,14 @@ struct Panel: View {
         if feed.pair != nil {
           FleetView(feed: feed, machine: $machine)
         } else {
-          HealthView(health: feed.health)
-          LocalUpdateRow(receiver: false, now: feed.now)
-          Text("This Mac · No peers paired").foregroundStyle(.secondary)
-          Spacer()
+          ScrollView {
+            HealthView(health: feed.health)
+            if let detail = feed.resources, detail.fresh(feed.now.timeIntervalSince1970) {
+              ResourcePanel(data: detail, cpu: feed.health.cpu, history: feed.health.samples)
+            }
+            LocalUpdateRow(receiver: false, now: feed.now)
+            Text("This Mac · No peers paired").foregroundStyle(.secondary)
+          }
         }
       } else if page == .settings {
         ScrollView {

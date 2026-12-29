@@ -4,19 +4,19 @@
 
 **Track Claude Code, Codex and Antigravity from the macOS menu bar.** See which conversation started each job, how much quota remains and when it resets. Use one Mac or pair several over Tailscale.
 
-[Download v0.5.3 for Apple silicon](https://github.com/damian-wolfgram/AgentLineage/releases/download/v0.5.3/AgentLineage-0.5.3-macOS-arm64.zip) · [Install](#install) · [Build from source](#build-from-source) · [Release notes](https://github.com/damian-wolfgram/AgentLineage/releases/tag/v0.5.3)
+[Download v0.6.0 for Apple silicon](https://github.com/damian-wolfgram/AgentLineage/releases/download/v0.6.0/AgentLineage-0.6.0-macOS-arm64.zip) · [Install](#install) · [Build from source](#build-from-source) · [Release notes](https://github.com/damian-wolfgram/AgentLineage/releases/tag/v0.6.0)
 
-## What’s new in v0.5.3
+## What’s new in v0.6.0
 
-Run `~/Applications/AgentLineage.app/Contents/MacOS/AgentLineage --fleet-updates` for a read-only summary of paired Macs in Terminal. It uses the same snapshots as the Macs tab.
+Open **Macs → Resources** to see which apps are keeping a Mac busy. CPU and GPU temperatures remain visible when collapsed. Expand the panel for activity graphs, memory details, swap usage and uptime. Switch **Top apps** between CPU, GPU and memory to see the five highest readings in each category.
 
-Open **Macs → All Macs** to compare the AgentLineage version running on each Mac, its last successful GitHub check and its update status. **Next check** tells you when the app will look for releases. **Install after** shows the earliest time a scheduled installation can begin.
+On paired Macs, system readings travel over the existing SSH connection. App names and their usage stay local unless you enable **Settings → Share top app names and resource usage** on the sending Mac. This shares the rankings with all configured peers.
 
-[Read the per-Mac status guide](docs/updates.md#read-update-status-in-macs) · [See the Macs tab](docs/macs.png)
+[Read the resource guide](docs/resources.md) · [Check paired Mac versions](docs/updates.md#check-paired-macs-in-terminal)
 
 ## Automatic updates and rollback
 
-**Coming from v0.4.2 or earlier?** [Install v0.5.3 manually](#install) once on each Mac. Running agents continue independently while you replace the menu app.
+**Coming from v0.4.2 or earlier?** [Install v0.6.0 manually](#install) once on each Mac. Running agents continue independently while you replace the menu app.
 
 In **Settings → Updates**, turn on **Automatically check for updates** to check GitHub every six hours. Enable **Automatically install updates** to apply signed releases in the background. Both switches start off. You can also choose **Check for Updates Now**.
 
@@ -40,10 +40,10 @@ If Claude reports model activity or omits required accounting, AgentLineage paus
 
 | Agents | Macs |
 | :--- | :--- |
-| [![Live jobs grouped by parent conversation](docs/agents.png)](docs/agents.png) | [![Running versions, last checks and a scheduled update alongside CPU and memory readings](docs/macs.png)](docs/macs.png) |
-| [Set up providers](docs/setup.md) and filter live jobs or history by project, provider and conversation. | [Pair Macs](docs/fleet.md) to compare system load, connectivity and [update status](docs/updates.md#read-update-status-in-macs). |
+| [![Live jobs grouped by parent conversation](docs/agents.png)](docs/agents.png) | [![Temperatures, hardware activity, memory and top apps](docs/resources.png)](docs/resources.png) |
+| [Set up providers](docs/setup.md) and filter live jobs or history by project, provider and conversation. | [Pair Macs](docs/fleet.md) to compare [resources](docs/resources.md), connectivity and [update status](docs/updates.md#read-update-status-in-macs). |
 | **Usage** | **Settings** |
-| [![Claude refresh status, remaining quota, reset countdowns and activity](docs/usage.png)](docs/usage.png) | [![Update preferences, installed version, last check and Check for Updates Now](docs/settings.png)](docs/settings.png) |
+| [![Claude refresh status, remaining quota, reset countdowns and activity](docs/usage.png)](docs/usage.png) | [![Notifications, optional app sharing and usage alerts](docs/settings.png)](docs/settings.png) |
 | [Set up usage tracking](docs/usage.md) and see today’s counts alongside provider limits. | [Manage updates](docs/updates.md), [review compatibility](docs/usage.md#when-claude-code-updates) and [configure notifications](docs/usage.md#alerts). |
 
 *Screenshots use sample data. Select an image to view it at full size.*
@@ -63,6 +63,8 @@ Daily counts include cached tokens and can differ from billing totals. Quota bar
 ## Monitor multiple Macs
 
 Install the app on each Mac and [pair them over Tailscale](docs/fleet.md) using an existing SSH connection. One connection carries updates both ways about every five seconds. The menu bar shows the total live count, highest CPU usage and worst known memory pressure. Open the menu to see which Mac needs attention.
+
+Use [All Macs](docs/macs.png) to check versions and update timing. Run `~/Applications/AgentLineage.app/Contents/MacOS/AgentLineage --fleet-updates` for a read-only summary in Terminal.
 
 If a Mac stops reporting for more than 16 seconds, its jobs leave the live count. AgentLineage reconnects automatically. History includes up to 200 recent finished jobs per peer.
 
@@ -95,18 +97,18 @@ Requires macOS 14 or later. Choose the download or source build, then set up the
 
 ### Apple silicon download
 
-1. Download the [Mac ZIP](https://github.com/damian-wolfgram/AgentLineage/releases/download/v0.5.3/AgentLineage-0.5.3-macOS-arm64.zip) and expand it in Finder.
+1. Download the [Mac ZIP](https://github.com/damian-wolfgram/AgentLineage/releases/download/v0.6.0/AgentLineage-0.6.0-macOS-arm64.zip) and expand it in Finder.
 2. Move `AgentLineage.app` to the Applications folder in your home directory (`~/Applications`). Create the folder if needed.
 3. Open the app. Look for the connected dots, job count and system readings in the menu bar.
 
-The app is ad hoc signed and has not been notarized by Apple. If macOS blocks it, build from source below. The [release](https://github.com/damian-wolfgram/AgentLineage/releases/tag/v0.5.3) includes a SHA-256 checksum. Download [SHA256SUMS.txt](https://github.com/damian-wolfgram/AgentLineage/releases/download/v0.5.3/SHA256SUMS.txt) alongside the ZIP and run `shasum -a 256 -c SHA256SUMS.txt` in that folder.
+The app is ad hoc signed and has not been notarized by Apple. If macOS blocks it, build from source below. The [release](https://github.com/damian-wolfgram/AgentLineage/releases/tag/v0.6.0) includes a SHA-256 checksum. Download [SHA256SUMS.txt](https://github.com/damian-wolfgram/AgentLineage/releases/download/v0.6.0/SHA256SUMS.txt) alongside the ZIP and run `shasum -a 256 -c SHA256SUMS.txt` in that folder.
 
 ### Build from source
 
 Use a recent Swift toolchain and the macOS SDK. The build targets the architecture of your Mac. Run these commands from a local folder outside cloud storage.
 
 ```sh
-git clone --branch v0.5.3 --depth 1 https://github.com/damian-wolfgram/AgentLineage.git
+git clone --branch v0.6.0 --depth 1 https://github.com/damian-wolfgram/AgentLineage.git
 cd AgentLineage
 ./test.sh
 ./build.sh

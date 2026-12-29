@@ -1,5 +1,21 @@
 # Release notes
 
+## v0.6.0 — Mac temperatures, memory and top apps
+
+Open **Macs → Resources** to see what’s keeping a Mac busy. CPU and GPU temperatures stay visible when the panel is collapsed. Expand it to compare recent activity and find the apps using the most resources.
+
+- Compare CPU, GPU and memory use over the last 20 samples, alongside memory pressure and uptime.
+- Inspect wired and compressed memory, cached files and swap usage.
+- Switch **Top apps** between CPU, GPU and memory to see up to five apps per category.
+
+**Paired Macs** exchange system readings over the existing Tailscale SSH connection. Top app names and their measurements stay local by default. To share them with all paired Macs, enable **Settings → Share top app names and resource usage** on each sending Mac. Install v0.6.0 on both Macs for the full view.
+
+Sensor availability varies by hardware and macOS version. A dash indicates an unavailable temperature. GPU rankings include only apps that expose counters.
+
+[Download for Apple silicon](https://github.com/damian-wolfgram/AgentLineage/releases/download/v0.6.0/AgentLineage-0.6.0-macOS-arm64.zip) · [Resource guide and screenshots](https://github.com/damian-wolfgram/AgentLineage/blob/v0.6.0/docs/resources.md) · [Updates and rollback](https://github.com/damian-wolfgram/AgentLineage/blob/v0.6.0/docs/updates.md)
+
+Requires macOS 14 or later. The Mac app is ad hoc signed and has not been notarized by Apple. The release includes a SHA-256 checksum and a signed update manifest. Automatic updates restart only the monitor. Headless agents run independently.
+
 ## v0.5.3 — Paired update status in Terminal
 
 Check update progress across paired Macs without opening the menu. Run this read-only command on a Mac with sharing enabled.

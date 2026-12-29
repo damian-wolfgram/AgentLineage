@@ -12,6 +12,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
     if Updates.shared.switching { return }
     #if !UPDATE_LAB
       feed.health = sampler.sample()
+      feed.refreshResources()
       feed.refreshUsage()
       feed.update?(feed.warning.isEmpty ? feed.live.count : -1)
       feed.refresh()
@@ -119,8 +120,9 @@ if CommandLine.arguments.contains("--update-status") {
   } else if Release.due(now, last: attempt, failed: retry) {
     print("Automatic check due")
   } else {
-    print(retry ? "Next retry" : "Next scheduled check",
-          timestamp(Release.nextCheck(last: attempt, failed: retry)))
+    print(
+      retry ? "Next retry" : "Next scheduled check",
+      timestamp(Release.nextCheck(last: attempt, failed: retry)))
   }
   exit(0)
 }
@@ -186,6 +188,13 @@ if CommandLine.arguments.contains("--usage") {
     reports, day: Calendar.current.startOfDay(for: now).timeIntervalSince1970,
     now: now.timeIntervalSince1970)
   print(String(decoding: try JSONEncoder().encode(merged), as: UTF8.self))
+  exit(0)
+}
+if CommandLine.arguments.contains("--resources") {
+  let sampler = ResourceSampler()
+  _ = sampler.sample()
+  Thread.sleep(forTimeInterval: 1)
+  print(String(decoding: try JSONEncoder().encode(sampler.sample()), as: UTF8.self))
   exit(0)
 }
 if CommandLine.arguments.contains("--health") {

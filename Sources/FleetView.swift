@@ -7,6 +7,7 @@ struct Machine: Identifiable {
   let time: Double?
   let jobs: [Run]
   var usage: UsageReport? = nil
+  var resources: Resources? = nil
   var appUpdate: MacUpdate? = nil
   var id: String { device.id }
   var count: Int { jobs.filter { $0.live }.count }
@@ -18,7 +19,9 @@ struct Machine: Identifiable {
 extension Feed {
   var machines: [Machine] {
     guard let pair else { return [] }
-    return [Machine(device: pair.local, health: health, time: nil, jobs: localRows)] + remote
+    return [
+      Machine(device: pair.local, health: health, time: nil, jobs: localRows, resources: resources)
+    ] + remote
   }
   var summary: Health {
     let available = machines.compactMap { $0.health }
@@ -39,6 +42,9 @@ extension Feed {
       if active && (time - lastWrite >= 2 || time < lastWrite) {
         do {
           var snapshot = Snapshot(pair.local, health, localRows, at: time, usage: localUsage)
+          if let resources, resources.fresh(time), resources.valid {
+            snapshot.resources = resources.shared(includeApps: shareResourceApps)
+          }
           snapshot.appUpdate = Updates.shared.summary(receiver: !ownsClaude)
           snapshot.installIntent = Updates.shared.intent
           if !ownsClaude && autoClaude { snapshot.claudeRequest = askedAt }
@@ -57,7 +63,8 @@ extension Feed {
         }
         return Machine(
           device: d, health: s?.fresh(time) == true ? s?.health : nil, time: s?.time,
-          jobs: s?.rows(d, at: time) ?? [], usage: s?.usage, appUpdate: s?.appUpdate)
+          jobs: s?.rows(d, at: time) ?? [], usage: s?.usage, resources: s?.resources,
+          appUpdate: s?.appUpdate)
       }
     }
     warnUsage()
@@ -159,6 +166,9 @@ struct FleetView: View {
                 Text(String(m.jobs.filter { !$0.live }.count) + " recent").font(.caption)
                   .foregroundStyle(.secondary)
               }.padding(.horizontal, 20).padding(.bottom, 9)
+              if let detail = m.resources, detail.fresh(feed.now.timeIntervalSince1970) {
+                ResourcePanel(data: detail, cpu: h.cpu, history: h.samples)
+              }
             } else {
               Spacer().frame(height: 10)
             }
@@ -208,8 +218,12 @@ struct AlertView: View {
           "Share with paired Macs over Tailscale",
           isOn: Binding(get: { !feed.paused }, set: feed.setPaused))
         Text(
-          "Shares health, task labels, project names, session IDs, usage summaries, app versions and update timing. Each Mac checks alerts independently."
+          "Shares system load, temperatures, memory, uptime, task labels, project names, session IDs, usage summaries, app versions and update timing. Each Mac checks alerts independently."
         ).foregroundStyle(.secondary).font(.caption).fixedSize(horizontal: false, vertical: true)
+        Toggle("Share top app names and resource usage", isOn: $feed.shareResourceApps)
+        Text(
+          "Sends up to five names per category to paired Macs. No command arguments or file paths."
+        ).font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
       }
       if !feed.notice.isEmpty { Text(feed.notice).foregroundStyle(.orange).font(.caption) }
     }

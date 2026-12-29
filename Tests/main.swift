@@ -489,3 +489,27 @@ do {
   precondition(queued.contains("pending v0.5.3") && !queued.contains("next check"))
   print("PASS · fleet update diagnostics, scheduled deadline and offline suppression")
 }
+
+do {
+  let mac = Device(id: "test", name: "Test", ip: "100.64.0.1")
+  var snap = Snapshot(mac, Health(cpu: 31, pressure: .normal, samples: [31]), [], at: 100)
+  func encoded() -> Data { try! JSONEncoder().encode(snap) }
+  precondition(Snapshot.decode(encoded(), mac)?.resources == nil)
+  let memory = MemoryReadout(total: 36864, used: 26800, compressed: 10000, cached: 8100, wired: 4200, swap: 4900)
+  let leaders = ResourceSampler.top(["TestApp": 120, "B": 20, "C": 20, "D": 8, "E": 7, "F": 4, "/private/path": 900, "bad\n": 300])
+  precondition(leaders.map(\.name) == ["TestApp","B","C","D","E"])
+  let sample = Resources(sampled: 100, cpuTemp: 53, gpuTemp: 54, gpu: 21, memory: memory, uptime: 4000,
+    gpuHistory: [21], ramHistory: [73], apps: AppLeaders(cpu: leaders, gpu: [], memory: []))
+  precondition(sample.fresh(116) && !sample.fresh(117) && !sample.fresh(94))
+  snap.resources = sample.shared(includeApps: false)
+  precondition(!String(decoding: encoded(), as: UTF8.self).contains("TestApp"))
+  precondition(Snapshot.decode(encoded(), mac)?.resources?.memory?.swap == 4900)
+  snap.resources = sample.shared(includeApps: true)
+  precondition(Snapshot.decode(encoded(), mac)?.resources?.apps?.cpu.first?.name == "TestApp")
+  snap.resources?.apps = AppLeaders(cpu: [], gpu: [], memory: [AppLoad(name: "/private/path", value: 1)])
+  precondition(Snapshot.decode(encoded(), mac) == nil)
+  snap.resources = Resources(sampled: 100, cpuTemp: 200, gpuTemp: nil, gpu: nil, memory: nil, uptime: 1,
+    gpuHistory: [], ramHistory: [])
+  precondition(Snapshot.decode(encoded(), mac) == nil)
+  print("PASS · resource sharing, legacy snapshots, freshness, ranking, privacy and validation")
+}

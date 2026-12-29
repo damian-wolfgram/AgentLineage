@@ -6,7 +6,7 @@ Install the Apple silicon app in `~/Applications/AgentLineage.app` on macOS 14 o
 
 Open **Settings → Updates**. Fresh installs start with both options off. Enable checking first to unlock automatic installation.
 
-<img src="settings.png" alt="Updates settings showing both switches enabled, the current version and the time of the last check" width="390">
+<img src="update-settings.png" alt="Updates settings showing both switches enabled, the current version and the time of the last check" width="390">
 
 - **Automatically check for updates** checks the latest stable GitHub release about every six hours while the app runs. An overdue check runs after wake. Failed scheduled checks retry after 30 minutes.
 - **Automatically install updates** downloads and verifies a newer signed release, then restarts the menu app. Disable this switch to review updates first.
