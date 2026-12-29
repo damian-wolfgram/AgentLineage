@@ -1,22 +1,29 @@
-![AgentLineage — Track agents, CPU usage and memory pressure on your Mac.](docs/agentlineage.png)
-
 # AgentLineage
 
 **Track Claude Code, Codex and Antigravity from the macOS menu bar.** See which conversation started each job, how much quota remains and when it resets. Use one Mac or pair several over Tailscale.
 
-[Download v0.6.0 for Apple silicon](https://github.com/damian-wolfgram/AgentLineage/releases/download/v0.6.0/AgentLineage-0.6.0-macOS-arm64.zip) · [Install](#install) · [Build from source](#build-from-source) · [Release notes](https://github.com/damian-wolfgram/AgentLineage/releases/tag/v0.6.0)
+[Download v0.7.0 for Apple silicon](https://github.com/damian-wolfgram/AgentLineage/releases/download/v0.7.0/AgentLineage-0.7.0-macOS-arm64.zip) · [Install](#install) · [Build from source](#build-from-source) · [Release notes](https://github.com/damian-wolfgram/AgentLineage/releases/tag/v0.7.0)
 
-## What’s new in v0.6.0
+## What’s new in v0.7.0
 
-Open **Macs → Resources** to see which apps are keeping a Mac busy. CPU and GPU temperatures remain visible when collapsed. Expand the panel for activity graphs, memory details, swap usage and uptime. Switch **Top apps** between CPU, GPU and memory to see the five highest readings in each category.
+Three tabs keep live activity, Mac capacity and subscription limits within reach. Open **Settings** from the footer or press **⌘,** with the panel open. The new window groups preferences under General, Notifications, Sharing, Usage, Integrations and Updates.
 
-On paired Macs, system readings travel over the existing SSH connection. App names and their usage stay local unless you enable **Settings → Share top app names and resource usage** on the sending Mac. This shares the rankings with all configured peers.
+| Agents | Macs | Usage |
+| --- | --- | --- |
+| [![Live jobs grouped by conversation and Mac](docs/agents.png)](docs/agents.png) | [![Two Macs with CPU, GPU, memory pressure, temperatures and update timing](docs/macs.png)](docs/macs.png) | [![Remaining quota and resets across three providers](docs/usage.png)](docs/usage.png) |
+| Trace a job to its parent. Open **Filter** to search or narrow the list by provider, project or conversation. [Set up providers](docs/setup.md). | Compare machines, then expand **Resources** for [graphs and top apps](docs/resources.md) or the version row for [update details](docs/updates.md#read-update-status-in-macs). | See the lowest fresh remaining percentage per provider. Expand a provider for other limits and [daily activity](docs/usage.md). |
 
-[Read the resource guide](docs/resources.md) · [Check paired Mac versions](docs/updates.md#check-paired-macs-in-terminal)
+### Settings window
+
+[![AgentLineage Settings with the General pane selected](docs/settings.png)](docs/settings.png)
+
+*Screenshots use sample data. Select an image to view it at full size.*
+
+[Paired Macs](docs/fleet.md#computer-names) now pick up macOS computer name changes automatically. Update both Macs to see changes in both directions. App names and resource rankings stay local unless you enable **Settings → Sharing → Share top app names and resource usage** on the sending Mac.
 
 ## Automatic updates and rollback
 
-**Coming from v0.4.2 or earlier?** [Install v0.6.0 manually](#install) once on each Mac. Running agents continue independently while you replace the menu app.
+**Coming from v0.4.2 or earlier?** [Install v0.7.0 manually](#install) once on each Mac. Running agents continue independently while you replace the menu app.
 
 In **Settings → Updates**, turn on **Automatically check for updates** to check GitHub every six hours. Enable **Automatically install updates** to apply signed releases in the background. Both switches start off. You can also choose **Check for Updates Now**.
 
@@ -28,25 +35,13 @@ Paired Macs coordinate installation when connected. The receiving Mac waits 15 m
 
 When Claude Code updates, AgentLineage checks whether the new version supports the built-in `/usage` command. Compatible updates can continue refreshing quota without waiting for another AgentLineage release.
 
-1. [Install the launcher](#set-up-the-launcher) and turn on **Settings → Automatically refresh Claude quota**. The switch starts off. If you already enabled it, leave it on.
-2. Open **Usage** to see the current version and result. Checks run about every five minutes. Opening Usage can request an earlier check after two minutes.
-3. Expand **Settings → Claude Code compatibility** for results by version. On paired Macs, the Mac that initiates SSH checks Claude and shares the reading.
+1. [Install the launcher](#set-up-the-launcher) and turn on **Settings → Usage → Automatically refresh Claude quota**. The switch starts off. If you already enabled it, leave it on.
+2. Open **Settings → Usage** to see the current version and result. Checks run about every five minutes. Opening Usage can request an earlier check after two minutes.
+3. Expand **Settings → Usage → Claude Code compatibility** for results by version. On paired Macs, the Mac that initiates SSH checks Claude and shares the reading.
 
 If Claude reports model activity or omits required accounting, AgentLineage pauses automatic checks for that version. Temporary failures retry with increasing delays. Live tests with Claude Code 2.1.355 and 2.1.358 reported zero turns, zero tokens and $0 cost. Accounting is available only after a check finishes, so the first check on a future version carries some risk.
 
 [Setup and troubleshooting](docs/usage.md#automatic-claude-refresh) · [What happens after an update](docs/usage.md#when-claude-code-updates)
-
-## Four tabs
-
-| Agents | Macs |
-| :--- | :--- |
-| [![Live jobs grouped by parent conversation](docs/agents.png)](docs/agents.png) | [![Temperatures, hardware activity, memory and top apps](docs/resources.png)](docs/resources.png) |
-| [Set up providers](docs/setup.md) and filter live jobs or history by project, provider and conversation. | [Pair Macs](docs/fleet.md) to compare [resources](docs/resources.md), connectivity and [update status](docs/updates.md#read-update-status-in-macs). |
-| **Usage** | **Settings** |
-| [![Claude refresh status, remaining quota, reset countdowns and activity](docs/usage.png)](docs/usage.png) | [![Notifications, optional app sharing and usage alerts](docs/settings.png)](docs/settings.png) |
-| [Set up usage tracking](docs/usage.md) and see today’s counts alongside provider limits. | [Manage updates](docs/updates.md), [review compatibility](docs/usage.md#when-claude-code-updates) and [configure notifications](docs/usage.md#alerts). |
-
-*Screenshots use sample data. Select an image to view it at full size.*
 
 ## Usage tracking
 
@@ -64,13 +59,13 @@ Daily counts include cached tokens and can differ from billing totals. Quota bar
 
 Install the app on each Mac and [pair them over Tailscale](docs/fleet.md) using an existing SSH connection. One connection carries updates both ways about every five seconds. The menu bar shows the total live count, highest CPU usage and worst known memory pressure. Open the menu to see which Mac needs attention.
 
-Use [All Macs](docs/macs.png) to check versions and update timing. Run `~/Applications/AgentLineage.app/Contents/MacOS/AgentLineage --fleet-updates` for a read-only summary in Terminal.
+Use [Macs → All Macs](docs/macs.png) to check versions and update timing. Run `~/Applications/AgentLineage.app/Contents/MacOS/AgentLineage --fleet-updates` for a read-only summary in Terminal.
 
 If a Mac stops reporting for more than 16 seconds, its jobs leave the live count. AgentLineage reconnects automatically. History includes up to 200 recent finished jobs per peer.
 
 ## Configurable notifications
 
-In **Settings**, select **50%**, **25%** or **10%** under **Notify when quota falls to**. You can select more than one. Allow notifications when macOS prompts you. A fresh reading that already falls below a selected level can trigger a banner immediately.
+In **Settings → Notifications**, select **50%**, **25%** or **10%** under **Notify when quota falls to**. You can select more than one. Allow notifications when macOS prompts you. A fresh reading that already falls below a selected level can trigger a banner immediately.
 
 Under **Notifications on this Mac**, choose sustained CPU usage, critical memory pressure or paired-Mac connectivity alerts. All alerts start off on a fresh install. [Configure quota alerts and desktop banners](docs/usage.md#alerts) · [Health and connectivity thresholds](docs/fleet.md#notifications)
 
@@ -85,7 +80,7 @@ Each CPU percentage covers all cores on the indicated Mac. The chart shows up to
 | MEM ‼ | Critical |
 | MEM ? | Reading unavailable |
 
-These indicators cover the whole system, including apps outside AgentLineage. They never change how jobs are scheduled. To keep just the job count in the menu bar, turn off **Settings → Show CPU and memory in menu bar**. Both readings remain in the panel.
+These indicators cover the whole system, including apps outside AgentLineage. They never change how jobs are scheduled. To keep just the job count in the menu bar, turn off **Settings → General → Show CPU and memory in menu bar**. Both readings remain in the panel.
 
 For a one-second sample in Terminal, run `~/Applications/AgentLineage.app/Contents/MacOS/AgentLineage --health`.
 
@@ -97,18 +92,18 @@ Requires macOS 14 or later. Choose the download or source build, then set up the
 
 ### Apple silicon download
 
-1. Download the [Mac ZIP](https://github.com/damian-wolfgram/AgentLineage/releases/download/v0.6.0/AgentLineage-0.6.0-macOS-arm64.zip) and expand it in Finder.
+1. Download the [Mac ZIP](https://github.com/damian-wolfgram/AgentLineage/releases/download/v0.7.0/AgentLineage-0.7.0-macOS-arm64.zip) and expand it in Finder.
 2. Move `AgentLineage.app` to the Applications folder in your home directory (`~/Applications`). Create the folder if needed.
 3. Open the app. Look for the connected dots, job count and system readings in the menu bar.
 
-The app is ad hoc signed and has not been notarized by Apple. If macOS blocks it, build from source below. The [release](https://github.com/damian-wolfgram/AgentLineage/releases/tag/v0.6.0) includes a SHA-256 checksum. Download [SHA256SUMS.txt](https://github.com/damian-wolfgram/AgentLineage/releases/download/v0.6.0/SHA256SUMS.txt) alongside the ZIP and run `shasum -a 256 -c SHA256SUMS.txt` in that folder.
+The app is ad hoc signed and has not been notarized by Apple. If macOS blocks it, build from source below. The [release](https://github.com/damian-wolfgram/AgentLineage/releases/tag/v0.7.0) includes a SHA-256 checksum. Download [SHA256SUMS.txt](https://github.com/damian-wolfgram/AgentLineage/releases/download/v0.7.0/SHA256SUMS.txt) alongside the ZIP and run `shasum -a 256 -c SHA256SUMS.txt` in that folder.
 
 ### Build from source
 
 Use a recent Swift toolchain and the macOS SDK. The build targets the architecture of your Mac. Run these commands from a local folder outside cloud storage.
 
 ```sh
-git clone --branch v0.6.0 --depth 1 https://github.com/damian-wolfgram/AgentLineage.git
+git clone --branch v0.7.0 --depth 1 https://github.com/damian-wolfgram/AgentLineage.git
 cd AgentLineage
 ./test.sh
 ./build.sh
@@ -127,7 +122,7 @@ ln -s ~/Applications/AgentLineage.app/Contents/Resources/agentlineage ~/.local/b
 ~/Applications/AgentLineage.app/Contents/MacOS/AgentLineage --status
 ```
 
-If the link already exists, inspect it with `ls -l ~/.local/bin/agentlineage` before changing it. The status command shows the counts and up to 25 rows without starting a provider. **Settings → Open at login** is optional.
+If the link already exists, inspect it with `ls -l ~/.local/bin/agentlineage` before changing it. The status command shows the counts and up to 25 rows without starting a provider. **Settings → General → Open at login** is optional.
 
 ## Provider setup
 

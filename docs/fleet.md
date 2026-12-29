@@ -1,6 +1,6 @@
 # Monitor paired Macs
 
-[Install AgentLineage v0.6.0](../README.md#install) under `~/Applications` on both Macs. Leave both menu apps running. Each Mac scans its own jobs. A single SSH connection over Tailscale exchanges both snapshots about every five seconds. Pairing is optional. [Configure automatic updates on both Macs](updates.md#on-paired-macs). There is no AgentLineage listener or cloud account.
+[Install AgentLineage v0.7.0](../README.md#install) under `~/Applications` on both Macs. Leave both menu apps running. Each Mac scans its own jobs. A single SSH connection over Tailscale exchanges both snapshots about every five seconds. Pairing is optional. [Configure automatic updates on both Macs](updates.md#on-paired-macs). There is no AgentLineage listener or cloud account.
 
 ## Pair two Macs
 
@@ -36,6 +36,12 @@ Host studio
 }
 ```
 
+## Computer names
+
+With v0.7.0 installed, change the computer name in **System Settings → General → About → Name**. The local menu reads the name on its regular refresh. Online peers receive it in the next snapshot over SSH, normally within ten seconds. Update both Macs for two-way name changes. A rename leaves pairing IDs, Tailscale addresses, SSH aliases and job history intact.
+
+The name can contain personal information. Set `"followComputerName": false` inside the `local` object in pairing.json and restart that menu app to keep its configured label and omit its computer name from outgoing snapshots. Set the same option on an individual peer entry to pin its display label on this Mac. The configured `name` is still required as a fallback for missing names and older peers. Offline peers can show the last received name.
+
 ## Verify the connection
 
 On each Mac, run the following checks after saving the files and reopening the menu apps.
@@ -59,13 +65,13 @@ Open **Macs → All Macs** to compare [versions and update status](updates.md#re
 
 Each snapshot includes [usage summaries and hashed account references](usage.md#privacy-and-verification), health samples including [temperatures, memory, uptime and optional top apps](resources.md), active jobs and up to 200 recent finished jobs. Shared fields include provider, launcher label, project basename, process and session IDs, parent references, timing and status. Use non-sensitive labels and folder names. Prompts, responses, report paths, absolute working paths and Codex titles stay local. The viewer resolves Codex IDs against its own index and shows a short ID when the title is unavailable. Remote rows cannot open local folders or reports.
 
-**Settings → Share with paired Macs over Tailscale** pauses or resumes exchange on that Mac. The last snapshots remain in the Fleet folder. To unpair, quit the menu apps, remove the matching entries on both sides and delete the corresponding cached snapshots. Remove the entire Fleet directory to discard all pairings and snapshot data. This leaves the local Runs directory intact.
+**Settings → Sharing → Share with paired Macs over Tailscale** pauses or resumes exchange on that Mac. The last snapshots remain in the Fleet folder. To unpair, quit the menu apps, remove the matching entries on both sides and delete the corresponding cached snapshots. Remove the entire Fleet directory to discard all pairings and snapshot data. This leaves the local Runs directory intact.
 
 ## Notifications
 
 [Set up remaining-quota alerts](usage.md#alerts) separately from these system alerts.
 
-Open **Settings → Notifications on this Mac** and allow notifications when macOS prompts you. Each option is off initially. Enable alerts on one viewer if you want to avoid duplicate notifications across Macs.
+Open **Settings → Notifications** and allow notifications when macOS prompts you. Each option is off initially. Enable alerts on one viewer if you want to avoid duplicate notifications across Macs.
 
 | Alert | When it fires | When it can fire again |
 | --- | --- | --- |

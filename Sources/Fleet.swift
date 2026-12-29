@@ -1,9 +1,33 @@
 import Darwin
 import Foundation
+import SystemConfiguration
+
+enum ComputerName {
+  static func current() -> String? {
+    clean(SCDynamicStoreCopyComputerName(nil, nil) as String?)
+  }
+
+  static func clean(_ raw: String?) -> String? {
+    guard let raw, raw.utf8.count <= 1024 else { return nil }
+    let value = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+    guard !value.isEmpty,
+      value.rangeOfCharacter(from: .controlCharacters.union(.newlines)) == nil
+    else { return nil }
+    return String(value.prefix(48))
+  }
+}
 
 struct Device: Equatable, Codable, Identifiable {
   let id, name, ip: String
   var alias: String?
+  var followComputerName: Bool?
+
+  // Display copies only. Never alter the pairing used for routing or equality checks.
+  func displaying(_ raw: String?) -> Device {
+    guard followComputerName != false, let label = ComputerName.clean(raw) else { return self }
+    return Device(id: id, name: label, ip: ip, alias: alias, followComputerName: followComputerName)
+  }
+
   var validDevice: Bool {
     let parts = ip.components(separatedBy: ".").compactMap { UInt8($0) }
     return parts.count == 4 && parts[0] == 100 && (64...127).contains(parts[1])
@@ -86,6 +110,7 @@ struct SharedJob: Codable {
   }
 }
 struct Snapshot: Codable {
+  var computerName: String?
   var resources: Resources?
   var appUpdate: MacUpdate?
   var installIntent: Double?
@@ -111,9 +136,10 @@ struct Snapshot: Codable {
   }
   func fresh(_ now: Double) -> Bool { (-5...16).contains(now - time) }
   func rows(_ device: Device, at now: Double) -> [Run] {
+    let display = device.displaying(computerName)
     let labels = Dictionary(jobs.map { ($0.id, $0.label) }, uniquingKeysWith: { a, _ in a })
     return jobs.filter { $0.end.map { now - $0 <= 604800 } ?? fresh(now) }.map {
-      $0.row(device, labels: labels)
+      $0.row(display, labels: labels)
     }
   }
   static func url(_ device: Device) -> URL {

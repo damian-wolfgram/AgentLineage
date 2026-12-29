@@ -27,6 +27,15 @@ struct Budget: Codable, Identifiable, Equatable {
     (0...100).contains(left) && (0...1e11).contains(reset) && (0...1e11).contains(sampled)
       && window.count <= 90 && account.count <= 64
   }
+  // Prefer a current reading, then the lowest remaining percentage, then the earliest reset.
+  static func headline(_ limits: [Budget], now: Double) -> Budget? {
+    limits.min { a,b in
+      if a.fresh(now) != b.fresh(now) { return a.fresh(now) }
+      if !a.fresh(now), a.sampled != b.sampled { return a.sampled > b.sampled }
+      if a.left != b.left { return a.left < b.left }
+      return a.reset < b.reset
+    }
+  }
   func countdown(_ now: Double) -> String {
     let mins = Int(ceil(max(0, reset - now) / 60))
     return mins >= 1440

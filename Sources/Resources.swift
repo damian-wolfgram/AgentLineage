@@ -42,6 +42,10 @@ struct AppLoad: Codable, Identifiable {
   let name: String
   let value: Int  // tenths of a percent, or MiB
   var id: String { name }
+  func fraction(memory: Bool, capacity: Int?) -> Double {
+    let total = memory ? max(1, capacity ?? 0) : 1000
+    return memory && capacity == nil ? 0 : min(1, Double(value) / Double(total))
+  }
   static func safe(_ name: String) -> Bool {
     !name.isEmpty && name.utf8.count <= 128 && !name.contains("/")
       && name.rangeOfCharacter(from: .controlCharacters) == nil

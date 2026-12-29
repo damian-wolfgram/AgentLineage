@@ -7,11 +7,11 @@
 1. [Install AgentLineage](../README.md#install) on each Mac you monitor. Local usage tracking starts automatically. Daily activity counts work without the launcher. Install the launcher for automatic Claude quota checks.
 2. [Install and sign in to your provider CLIs](setup.md). For quota checks, AgentLineage looks for `claude`, `codex` and `agy` in `~/.local/bin`, `/opt/homebrew/bin` and `/usr/local/bin`.
 3. Open **Usage**. Allow the first scan to finish. To see another machine’s usage, [pair both Macs](fleet.md) and leave both apps running.
-4. Compare the readings using the checks below.
+4. Expand each provider for daily activity and additional limits. The summary prioritizes the lowest remaining percentage among fresh readings.
 
 On paired Macs, choose **Usage → All Macs** for the combined view. The selector also filters Agents and Macs. Choose one Mac to inspect its own records and quota sources. Click refresh on Usage to query the local providers again. Peers publish on their own schedule.
 
-<img src="usage.png" width="390" alt="Sample quota windows, progress bars and daily model activity">
+<img src="usage.png" width="390" alt="Remaining quota, reset times and activity disclosures">
 
 ## Automatic Claude refresh
 
@@ -27,12 +27,12 @@ Automatic checks start **off**. Once enabled, AgentLineage checks compatibility 
    ls -l ~/.local/bin/agentlineage
    ```
 
-   AgentLineage looks for `claude` in `~/.local/bin`, `/opt/homebrew/bin` and `/usr/local/bin`, in that order. If you have multiple installations, compare the version shown in Usage with your Terminal result.
+   AgentLineage looks for `claude` in `~/.local/bin`, `/opt/homebrew/bin` and `/usr/local/bin`, in that order. If you have multiple installations, compare the version shown in Settings → Usage with your Terminal result.
 
-3. In the menu app, open **Settings** and turn on **Automatically refresh Claude quota**. On two Macs sharing one subscription, enable this on both. Leave the initiating Mac awake with AgentLineage running.
+3. In the menu app, open **Settings → Usage** and turn on **Automatically refresh Claude quota**. On two Macs sharing one subscription, enable this on both. Leave the initiating Mac awake with AgentLineage running.
 4. Open **Usage** and select **All Macs** if paired. Look for the refresh status under Claude. The checking Mac shows the last check’s token status. The receiver shows **Shared by paired Mac**.
 
-<img src="claude-compatibility.png" width="390" alt="Automatic refresh enabled with compatibility results for two Claude Code versions">
+<img src="claude-compatibility.png" width="680" alt="Claude refresh and compatibility settings">
 
 ### Timing and sharing
 
@@ -44,7 +44,7 @@ The receiving Mac does not take over when disconnected. Pausing sharing stops th
 
 On the checking Mac, AgentLineage watches for a replaced executable while automatic refresh is enabled. Before sending `/usage`, it asks that same process for its version and built-in commands. It skips the command if the response is incompatible or the version was previously blocked. Every refresh must pass the accounting checks below.
 
-Expand **Settings → Claude Code compatibility** on the checking Mac to see the latest result for each detected version. A safety stop pauses automatic checks for the affected version. Allow macOS notifications for AgentLineage to receive pause alerts. A different version is checked automatically, even after a pause. Temporary failures retry with increasing delays.
+Expand **Settings → Usage → Claude Code compatibility** on the checking Mac to see the latest result for each detected version. A safety stop pauses automatic checks for the affected version. Allow macOS notifications for AgentLineage to receive pause alerts. A different version is checked automatically, even after a pause. Temporary failures retry with increasing delays.
 
 For example, after a successful update, **Usage** shows the current version followed by **Verified · 0 tokens · Every 5 min**. Older versions stay in the compatibility list. Returning to a previously blocked version keeps its automatic checks paused. The receiver only displays shared readings and does not need to verify its own installation.
 
@@ -86,9 +86,9 @@ Codex and Antigravity refresh roughly every five minutes. Claude uses the latest
 
 ## Alerts
 
-1. Open **Settings → Notify when quota falls to** on the Mac where you want banners. Check any combination of **50%**, **25%** and **10%** remaining.
+1. Open **Settings → Notifications → Notify when quota falls to** on the Mac where you want banners. Check any combination of **50%**, **25%** and **10%** remaining.
 2. Choose **Allow** when macOS prompts you. If banners do not appear, open **System Settings → Notifications → AgentLineage**, turn on **Allow Notifications**, enable **Desktop** and choose a temporary banner style. Check Focus and screen sharing if banners are still hidden.
-3. For CPU, memory pressure and connection alerts, open **Settings → Notifications on this Mac**. [See health and connection rules](fleet.md#notifications).
+3. For CPU, memory pressure and connection alerts, open **Settings → Notifications**. [See health and connection rules](fleet.md#notifications).
 
 [Configure health and connectivity notifications](fleet.md#notifications)
 

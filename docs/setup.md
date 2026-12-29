@@ -7,7 +7,7 @@
 [Automatic quota refresh](usage.md#automatic-claude-refresh) is independent of the optional subagent hooks below. Install Claude Code and the AgentLineage launcher on the checking Mac. Starting in v0.4.2, the app automatically checks compatibility when Claude Code changes. [Check the result by version](usage.md#when-claude-code-updates).
 
 1. Follow the [Claude Code setup guide](https://code.claude.com/docs/en/setup), sign in and confirm `claude --version` works.
-2. Open AgentLineage **Settings → Copy hook configuration**, or open [the same JSON here](../Integrations/claude-hooks.json).
+2. Open AgentLineage **Settings → Integrations → Copy hook configuration**, or open [the same JSON here](../Integrations/claude-hooks.json).
 3. Back up `~/.claude/settings.json` if it exists. For a new file, paste the full JSON. For an existing file, merge the `SubagentStart` and `SubagentStop` entries into its top-level `hooks` object. Append to existing event arrays and keep other settings. Add each AgentLineage entry once.
 4. Start a new Claude session. Check `/hooks` for both events and review the commands before enabling them. See [Claude’s hook reference](https://code.claude.com/docs/en/hooks).
 

@@ -6,7 +6,7 @@ Install the Apple silicon app in `~/Applications/AgentLineage.app` on macOS 14 o
 
 Open **Settings → Updates**. Fresh installs start with both options off. Enable checking first to unlock automatic installation.
 
-<img src="update-settings.png" alt="Updates settings showing both switches enabled, the current version and the time of the last check" width="390">
+<img src="update-settings.png" alt="Updates settings showing both switches enabled, the current version and the time of the last check" width="680">
 
 - **Automatically check for updates** checks the latest stable GitHub release about every six hours while the app runs. An overdue check runs after wake. Failed scheduled checks retry after 30 minutes.
 - **Automatically install updates** downloads and verifies a newer signed release, then restarts the menu app. Disable this switch to review updates first.
@@ -24,9 +24,9 @@ Starting with v0.5.1, the command shows the last successful check and next sched
 
 1. Install v0.5.2 or later on each Mac. To see other machines, [pair them over Tailscale](fleet.md) and leave sharing enabled. A single Mac can show its own status without pairing.
 2. Open **Macs**. Choose **All Macs** to compare machines or select one by name. Read the version under each Mac’s health readings. A second version beside the status identifies the update being offered.
-3. Check **Last checked** for the last successful GitHub check. **Next check** tells you when that Mac will look for another release. **Install after** is the earliest installation time for a release already found. The tab uses the viewing Mac’s local time zone.
+3. Expand the version row. Check **Last checked** for the last successful GitHub check. **Next check** tells you when that Mac will look for another release. **Install after** is the earliest installation time for a release already found. The tab uses the viewing Mac’s local time zone.
 
-<img src="macs.png" alt="Sample Macs tab showing an up-to-date Studio and a MacBook Pro with a scheduled update" width="390">
+<img src="macs.png" alt="Sample Macs tab showing one up-to-date Mac and a second Mac with a scheduled update" width="390">
 
 *Example with sample data. The version beside Scheduled illustrates a future update.*
 

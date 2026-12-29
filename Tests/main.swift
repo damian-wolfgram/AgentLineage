@@ -204,6 +204,27 @@ do {
   let bytes = try JSONEncoder().encode(s)
   precondition(!String(decoding: bytes, as: UTF8.self).contains("secret"))
   precondition(Snapshot.decode(bytes, a) == nil && Snapshot.decode(bytes, b) != nil)
+  // An old snapshot has no name. Successive frames can rename a Mac without re-pairing.
+  precondition(Snapshot.decode(bytes, b)?.computerName == nil)
+  var named = s
+  for label in ["First name", "Alex’s 14-inch MacBook Pro", "書斎"] {
+    named.computerName = label
+    let frame = Snapshot.decode(try JSONEncoder().encode(named), b)!
+    let display = b.displaying(frame.computerName)
+    precondition(display.name == label && display.id == b.id && display.ip == b.ip)
+    let renamed = frame.rows(b, at: 12)
+    precondition(renamed.map(\.id) == s.rows(b, at: 12).map(\.id))
+    precondition(renamed[0].evidence.hasPrefix(label))
+  }
+  precondition(b.name == "Second" && pair.peers[0] == b)
+  for bad in [nil, "", "  ", "a\nb", "bad\u{202E}name", String(repeating: "x", count: 1025)] {
+    precondition(b.displaying(bad) == b)
+  }
+  precondition(b.displaying(String(repeating: "é", count: 60)).name.count == 48)
+  var fixed = b
+  fixed.followComputerName = false
+  precondition(fixed.displaying("Changed") == fixed)
+  print("Computer names: legacy, rename, stable IDs, Unicode, validation and fixed labels passed")
   let shared = s.rows(b, at: 12)
   precondition(
     shared.count == 3 && shared[1].parentLabel == "Review" && shared[1].group == thread
@@ -512,4 +533,23 @@ do {
     gpuHistory: [], ramHistory: [])
   precondition(Snapshot.decode(encoded(), mac) == nil)
   print("PASS · resource sharing, legacy snapshots, freshness, ranking, privacy and validation")
+}
+
+do {
+  func quota(_ label: String, _ left: Double, _ age: Double, _ reset: Double) -> Budget {
+    Budget(provider: .claude, account: "a", window: label, left: left,
+      reset: now + reset, sampled: now - age)
+  }
+  let weekly = quota("Weekly", 8, 60, 5000)
+  let short = quota("5 hours", 8, 10, 2000)
+  let stale = quota("Fable", 2, 910, 3000)
+  precondition(Budget.headline([], now: now) == nil)
+  precondition(Budget.headline([weekly, short, stale], now: now) == short)
+  precondition(Budget.headline([short, quota("Weekly", 4, 10, 5000)], now: now)?.left == 4)
+  precondition(Budget.headline([stale, quota("Old", 1, 2000, 9000)], now: now) == stale)
+  let load = AppLoad(name: "Xcode", value: 320)
+  precondition(load.fraction(memory: false, capacity: nil) == 0.32)
+  precondition(load.fraction(memory: true, capacity: 1280) == 0.25)
+  precondition(load.fraction(memory: true, capacity: 100) == 1)
+  print("PASS · quota priority, stale readings, ties, app percentage and RAM scales")
 }

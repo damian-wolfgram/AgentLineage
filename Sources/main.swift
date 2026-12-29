@@ -157,7 +157,7 @@ if CommandLine.arguments.contains("--fleet") {
     let live = s.rows(d, at: now).filter { $0.live }
     print(
       d.id, s.fresh(now) ? "Online" : "Offline", "age", Int(now - s.time), "live", live.count,
-      "history", s.jobs.filter { $0.end != nil }.count, s.health.summary)
+      "history", s.jobs.filter { $0.end != nil }.count, s.health.summary, "·", d.displaying(s.computerName).name)
     for r in live {
       print(
         r.pid, r.engine.rawValue, String(r.group.prefix(8)),

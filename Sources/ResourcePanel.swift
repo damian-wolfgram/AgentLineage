@@ -16,7 +16,7 @@ struct ResourcePanel: View {
       Image(systemName: icon).foregroundStyle(.secondary)
       Text(title).foregroundStyle(.secondary)
       Text(value).fontWeight(.semibold).monospacedDigit()
-    }.font(.caption)
+    }.font(.callout)
   }
   var body: some View {
     VStack(alignment: .leading, spacing: 10) {
@@ -79,8 +79,14 @@ struct ResourcePanel: View {
             HStack(spacing: 8) {
               Text(app.name).lineLimit(1).truncationMode(.middle).frame(
                 maxWidth: .infinity, alignment: .leading)
-              ProgressView(value: Double(app.value), total: Double(max(1, list.first?.value ?? 1)))
-                .frame(width: 90).tint(selection == 0 ? accent : teal).accessibilityHidden(true)
+              if selection != 2 || data.memory != nil {
+                let portion = app.fraction(memory: selection == 2, capacity: data.memory?.total)
+                Capsule().fill(Color.secondary.opacity(0.16)).frame(width: 90, height: 5)
+                  .overlay(alignment: .leading) {
+                    Capsule().fill(selection == 0 ? accent : teal).frame(
+                      width: 90 * portion, height: 5)
+                  }.accessibilityHidden(true)
+              }
               Text(
                 selection == 2
                   ? Self.size(app.value) : String(format: "%.1f%%", Double(app.value) / 10)

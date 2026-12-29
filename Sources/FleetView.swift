@@ -20,7 +20,9 @@ extension Feed {
   var machines: [Machine] {
     guard let pair else { return [] }
     return [
-      Machine(device: pair.local, health: health, time: nil, jobs: localRows, resources: resources)
+      Machine(
+        device: pair.local.displaying(computerName), health: health, time: nil, jobs: localRows,
+        resources: resources)
     ] + remote
   }
   var summary: Health {
@@ -42,6 +44,7 @@ extension Feed {
       if active && (time - lastWrite >= 2 || time < lastWrite) {
         do {
           var snapshot = Snapshot(pair.local, health, localRows, at: time, usage: localUsage)
+          if pair.local.followComputerName != false { snapshot.computerName = computerName }
           if let resources, resources.fresh(time), resources.valid {
             snapshot.resources = resources.shared(includeApps: shareResourceApps)
           }
@@ -62,7 +65,8 @@ extension Feed {
           pendingOpen = true
         }
         return Machine(
-          device: d, health: s?.fresh(time) == true ? s?.health : nil, time: s?.time,
+          device: d.displaying(s?.computerName), health: s?.fresh(time) == true ? s?.health : nil,
+          time: s?.time,
           jobs: s?.rows(d, at: time) ?? [], usage: s?.usage, resources: s?.resources,
           appUpdate: s?.appUpdate)
       }
@@ -70,7 +74,7 @@ extension Feed {
     warnUsage()
     let combined = localRows + remote.flatMap { $0.jobs }
     if rows != combined { rows = combined }
-    let localName = pair?.local.name ?? "This Mac"
+    let localName = pair?.local.displaying(computerName).name ?? "This Mac"
     evaluate("local", localName, health, time)
     if !paused {
       for m in remote {
@@ -126,51 +130,47 @@ extension Feed {
   }
 }
 struct FleetView: View {
+  var showAgents: () -> Void
   @ObservedObject var feed: Feed
   @Binding var machine: String
   var body: some View {
     VStack(spacing: 0) {
       HStack {
-        Menu {
-          Button("All Macs") { machine = "" }
-          ForEach(feed.machines) { m in Button(m.device.name) { machine = m.id } }
-        } label: {
-          Text(feed.machines.first { $0.id == machine }?.device.name ?? "All Macs")
-        }
-        .fixedSize().controlSize(.small)
+        DevicePicker(feed: feed, machine: $machine)
         Spacer()
-        Text(feed.paused ? "Sharing paused" : "Menu bar · peak CPU & highest pressure").font(
-          .caption
-        ).foregroundStyle(.secondary)
-      }.padding(.horizontal, 16).padding(.vertical, 8)
+        Text("CPU, GPU and memory pressure")
+          .font(.callout).foregroundStyle(.secondary)
+      }.padding(.horizontal, 20).padding(.vertical, 12)
+      Divider()
       let list = feed.machines.filter { machine.isEmpty || $0.id == machine }
       ScrollView {
         VStack(spacing: 0) {
           ForEach(list) { m in
-            HStack(spacing: 7) {
-              Circle().fill(m.health == nil ? Color.secondary : green).frame(width: 7, height: 7)
-              Text(m.device.name).fontWeight(.semibold).lineLimit(1)
-              if m.health != nil { Text("\(m.count) live").foregroundStyle(.secondary) }
+            HStack {
+              Text(m.device.name).font(.headline).lineLimit(2).help(m.device.name)
               Spacer()
-              Text(syncLabel(m)).foregroundStyle(.secondary).monospacedDigit()
-            }.font(.callout).padding(.horizontal, 20).padding(.top, 8)
+              Text(syncLabel(m)).foregroundStyle(.secondary).monospacedDigit().fixedSize()
+            }.font(.callout).padding(.horizontal, 20).padding(.top, 16)
             if let h = m.health {
-              HealthView(health: h)
-              HStack {
+              let detail = m.resources.flatMap {
+                $0.fresh(feed.now.timeIntervalSince1970) ? $0 : nil
+              }
+              HStack(spacing: 5) {
+                Button("\(m.count) live") {
+                  machine = m.id
+                  showAgents()
+                }.buttonStyle(.link)
                 ForEach(Provider.allCases, id: \.rawValue) { p in
-                  Text(
-                    p.rawValue + " · " + String(m.jobs.filter { $0.live && $0.engine == p }.count)
-                  ).font(.caption).foregroundStyle(.secondary)
+                  let count = m.jobs.filter { $0.live && $0.engine == p }.count
+                  if count > 0 { Text("· \(count) " + p.rawValue) }
                 }
                 Spacer()
-                Text(String(m.jobs.filter { !$0.live }.count) + " recent").font(.caption)
-                  .foregroundStyle(.secondary)
-              }.padding(.horizontal, 20).padding(.bottom, 9)
-              if let detail = m.resources, detail.fresh(feed.now.timeIntervalSince1970) {
-                ResourcePanel(data: detail, cpu: h.cpu, history: h.samples)
-              }
+                Text("\(m.jobs.filter { !$0.live }.count) recent")
+              }.font(.callout).foregroundStyle(.secondary).padding(.horizontal, 20).padding(.top, 4)
+              HealthView(health: h, gpu: detail?.gpu)
+              if let detail { ResourcePanel(data: detail, cpu: h.cpu, history: h.samples) }
             } else {
-              Spacer().frame(height: 10)
+              Spacer().frame(height: 12)
             }
             if m.id == feed.pair?.local.id {
               LocalUpdateRow(receiver: !feed.ownsClaude, now: feed.now)
@@ -200,7 +200,7 @@ struct AlertView: View {
   @ObservedObject var feed: Feed
   var body: some View {
     VStack(alignment: .leading, spacing: 9) {
-      Text("Notifications on this Mac").font(.headline)
+      Text("System alerts on this Mac").font(.headline)
       Toggle("Sustained CPU usage", isOn: $feed.policy.cpu)
       HStack {
         Picker("At least", selection: $feed.policy.threshold) {
@@ -213,17 +213,6 @@ struct AlertView: View {
       Toggle("Critical memory pressure", isOn: $feed.policy.memory)
       if feed.pair != nil {
         Toggle("Mac offline for 30 seconds or back online", isOn: $feed.policy.offline)
-        Divider()
-        Toggle(
-          "Share with paired Macs over Tailscale",
-          isOn: Binding(get: { !feed.paused }, set: feed.setPaused))
-        Text(
-          "Shares system load, temperatures, memory, uptime, task labels, project names, session IDs, usage summaries, app versions and update timing. Each Mac checks alerts independently."
-        ).foregroundStyle(.secondary).font(.caption).fixedSize(horizontal: false, vertical: true)
-        Toggle("Share top app names and resource usage", isOn: $feed.shareResourceApps)
-        Text(
-          "Sends up to five names per category to paired Macs. No command arguments or file paths."
-        ).font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
       }
       if !feed.notice.isEmpty { Text(feed.notice).foregroundStyle(.orange).font(.caption) }
     }
@@ -274,19 +263,20 @@ struct MacUpdateRow: View {
     return label + (next <= now.timeIntervalSince1970 ? " due" : " " + time(next))
   }
   var body: some View {
-    VStack(alignment: .leading, spacing: 5) {
+    DisclosureGroup {
       HStack {
-        Text("AgentLineage v" + info.version).fontWeight(.medium)
-        Spacer()
-        Label(state.0, systemImage: state.1).foregroundStyle(state.2)
-      }
-      HStack(alignment: .top) {
         Text(info.checked.map { "Last checked " + time($0) } ?? "No successful check")
         Spacer()
-        Text(timing).multilineTextAlignment(.trailing)
-      }.foregroundStyle(.secondary).monospacedDigit()
-    }.font(.caption).padding(.horizontal, 10).padding(.vertical, 8)
-      .background(Color.secondary.opacity(0.075), in: RoundedRectangle(cornerRadius: 8))
-      .padding(.horizontal, 18).padding(.bottom, 12).accessibilityElement(children: .combine)
+        if info.installAfter == nil { Text(timing) }
+      }.font(.callout).foregroundStyle(.secondary).padding(.top, 4)
+    } label: {
+      HStack {
+        Text("v" + info.version).foregroundStyle(.secondary)
+        Spacer()
+        Label(state.0, systemImage: state.1).foregroundStyle(
+          info.phase == .current ? Color.secondary : state.2)
+        if !stale, info.installAfter != nil { Text(timing).monospacedDigit() }
+      }.font(.callout)
+    }.padding(.horizontal, 20).padding(.bottom, 14)
   }
 }

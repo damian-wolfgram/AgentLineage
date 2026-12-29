@@ -4,6 +4,11 @@ import SwiftUI
 typealias LocalState<T> = SwiftUI.State<T>
 
 let accent = Color(red: 0.17, green: 0.52, blue: 0.94)
+let caution = Color(
+  nsColor: NSColor(name: nil) { appearance in
+    appearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
+      ? .systemOrange : NSColor(red: 0.65, green: 0.29, blue: 0.01, alpha: 1)
+  })
 let green = Color(red: 0.04, green: 0.64, blue: 0.46)
 func link(_ id: String) -> URL { URL(string: "codex://threads/" + id)! }
 func copyValue(_ value: String) {
@@ -85,6 +90,7 @@ final class Feed: ObservableObject {
     }
   }
   var pair = Pairing.load()
+  @Published var computerName: String?
   var localRows = [Run]()
   var lastWrite: Double = 0
   var alerts = [String: AlertState]()
@@ -138,11 +144,14 @@ final class Feed: ObservableObject {
   func refresh() {
     guard !busy else { return }
     busy = true
+    let readName = pair != nil && pair?.local.followComputerName != false
     DispatchQueue.global(qos: .utility).async {
       let data = Result { try scan().filter(ClaudeRefresh.visible) }
+      let name = readName ? ComputerName.current() : nil
       let titles = self.index.read()
       DispatchQueue.main.async {
         self.busy = false
+        if self.computerName != name { self.computerName = name }
         self.now = Date()
         if self.titles != titles { self.titles = titles }
         switch data {
@@ -178,29 +187,27 @@ struct Job: View {
         withAnimation(.easeOut(duration: 0.15)) { selected = expanded ? nil : run.id }
       } label: {
         HStack(spacing: 10) {
-          Circle().fill(tint).frame(width: 8, height: 8).padding(4).background(
-            tint.opacity(0.12), in: Circle())
-          VStack(alignment: .leading, spacing: 2) {
+          Circle().fill(tint).frame(width: 7, height: 7).accessibilityHidden(true)
+          VStack(alignment: .leading, spacing: 4) {
+            Text(run.label).font(.body.weight(.medium)).lineLimit(expanded ? nil : 2)
+              .multilineTextAlignment(.leading)
             HStack(spacing: 4) {
               if run.parentID != nil || run.childID != nil {
                 Image(systemName: "arrow.turn.down.right")
               }
-              Text(run.engine.rawValue).fontWeight(.semibold).foregroundStyle(
-                run.engine == .claude
-                  ? Color(nsColor: .systemBrown) : run.engine == .agy ? Color.purple : accent)
+              Text(run.engine.rawValue)
+              Text("· " + run.status).fixedSize()
               if let parent = run.parentLabel {
-                Text("via " + parent).foregroundStyle(.secondary).lineLimit(1)
+                Text("· via " + parent).foregroundStyle(.secondary).lineLimit(1)
               }
-            }.font(.caption)
-            Text(run.label).fontWeight(.medium).lineLimit(expanded ? nil : 2)
-              .multilineTextAlignment(.leading)
+            }.font(.callout).foregroundStyle(.secondary).lineLimit(1)
             if let end = run.end {
               Text(Date(timeIntervalSince1970: end).formatted(date: .abbreviated, time: .shortened))
                 .font(.caption2).foregroundStyle(.secondary)
             }
           }
           Spacer(minLength: 0)
-          Text(run.status).font(.caption.weight(.medium)).foregroundStyle(tint)
+
           Text(run.pid == 0 ? "" : run.duration(now)).monospacedDigit().font(.caption)
             .foregroundStyle(.secondary)
           Image(systemName: expanded ? "chevron.up" : "chevron.down").font(.caption2)
@@ -244,9 +251,9 @@ struct Job: View {
         }.controlSize(.small)
       }
     }.padding(11).background(
-      Color.primary.opacity(expanded ? 0.075 : hover ? 0.065 : 0.032),
+      Color.primary.opacity(expanded ? 0.075 : hover ? 0.065 : 0),
       in: RoundedRectangle(cornerRadius: 11)
-    ).onHover { hover = $0 }
+    ).padding(.leading, run.parentID == nil ? 0 : 18).onHover { hover = $0 }
   }
 }
 struct Panel: View {
@@ -255,7 +262,7 @@ struct Panel: View {
   @LocalState var selected: String? = nil
   @LocalState private var query = ""
   @LocalState var page: Page = .agents
-  @LocalState private var login = SMAppService.mainApp.status == .enabled
+  @LocalState var showFilters = false
   @LocalState private var message = ""
   @LocalState private var provider = ""
   @LocalState private var project = ""
@@ -337,13 +344,15 @@ struct Panel: View {
     return HStack(spacing: 7) {
       Image(systemName: key.isEmpty ? "link.badge.plus" : "bubble.left.and.bubble.right")
         .foregroundStyle(.secondary)
-      Text(
-        groupName(key, feed.titles)
-      ).font(.callout.weight(.semibold)).lineLimit(1)
-      Spacer(minLength: 4)
-      if let device {
-        Text(device.device.name).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+      VStack(alignment: .leading, spacing: 3) {
+        Text(groupName(key, feed.titles)).font(.headline).lineLimit(1).help(
+          groupName(key, feed.titles))
+        if let device {
+          Text(device.device.name).font(.callout).foregroundStyle(.secondary).lineLimit(1)
+            .truncationMode(.middle).help(device.device.name)
+        }
       }
+      Spacer(minLength: 4)
       if valid(key) != nil && (device?.id == feed.pair?.local.id || feed.titles[key] != nil) {
         Button {
           if !NSWorkspace.shared.open(link(key)) {
@@ -359,34 +368,68 @@ struct Panel: View {
       }
     }.padding(.horizontal, 3).padding(.top, 6)
   }
+  var onlineSummary: String {
+    guard feed.pair != nil else { return "This Mac" }
+    if feed.paused { return "Sharing paused" }
+    let count = feed.machines.filter { $0.health != nil }.count
+    return count == 1 ? "1 Mac online" : "\(count) Macs online"
+  }
+  var filterCount: Int { [provider, project, conversation, query].filter { !$0.isEmpty }.count }
   var panelHeight: CGFloat {
-    if page != .agents || feed.pair != nil {
-      return min(page == .usage ? 735 : 646, (NSScreen.main?.visibleFrame.height ?? 720) - 55)
-    }
-    if rows.isEmpty { return 384 }
-    var total = 332 + groups.count * 32 + rows.count * (history ? 81 : 68)
-    if selected != nil { total += 130 }
-    if rows.count > 3 || !query.isEmpty { total += 40 }
-    return CGFloat(min(584, total))
+    let cap = min(690, (NSScreen.main?.visibleFrame.height ?? 760) - 54)
+    guard page == .agents else { return min(cap, page == .usage ? 620 : 644) }
+    let content = 236 + groups.count * 54 + rows.count * (history ? 88 : 70)
+    return min(
+      cap, CGFloat(max(386, content) + (showFilters ? 82 : 0) + (selected == nil ? 0 : 155)))
+  }
+  @ViewBuilder var footer: some View {
+    HStack(spacing: 12) {
+      Button {
+        PreferencesWindow.shared.show(feed)
+      } label: {
+        Label("Settings", systemImage: "gearshape")
+      }
+      .keyboardShortcut(",", modifiers: .command)
+      Spacer()
+      let pressure = feed.summary.pressure
+      if page != .macs && (pressure == .warning || pressure == .critical) {
+        Button {
+          machine = ""
+          page = .macs
+        } label: {
+          Label("Memory · " + pressure.rawValue, systemImage: pressure.symbol)
+            .foregroundStyle(pressure == .critical ? Color.red : caution)
+        }.help("Show affected Macs")
+      } else {
+        Text(
+          feed.paused
+            ? "Sharing paused" : "Updated " + feed.now.formatted(date: .omitted, time: .shortened)
+        )
+        .foregroundStyle(.secondary).monospacedDigit()
+      }
+      Spacer()
+      Button {
+        NSApp.terminate(nil)
+      } label: {
+        Label("Quit", systemImage: "power")
+      }
+    }.font(.callout).buttonStyle(.plain).padding(.horizontal, 20).padding(.vertical, 13)
   }
   var body: some View {
     VStack(spacing: 0) {
       HStack(spacing: 11) {
         Image(systemName: "point.3.connected.trianglepath.dotted").font(
-          .system(size: 20, weight: .medium)
-        ).foregroundStyle(.white).frame(width: 38, height: 38).background(
+          .system(size: 16, weight: .medium)
+        ).foregroundStyle(.white).frame(width: 30, height: 30).background(
           LinearGradient(
             colors: [accent, .indigo], startPoint: .topLeading, endPoint: .bottomTrailing),
-          in: RoundedRectangle(cornerRadius: 11))
-        VStack(alignment: .leading, spacing: 2) {
+          in: RoundedRectangle(cornerRadius: 9))
+        HStack {
           Text("AgentLineage").font(.system(size: 17, weight: .bold))
-          Text(
-            "\(feed.live.count) live · "
-              + (feed.pair == nil
-                ? "This Mac" : "\(feed.machines.filter{$0.health != nil}.count) Macs online")
-          ).foregroundStyle(.secondary).font(.caption)
+          Spacer()
+          Text("\(feed.live.count) live · " + onlineSummary).foregroundStyle(.secondary).font(
+            .callout)
         }
-        Spacer()
         Button {
           feed.refresh()
           if page == .usage { feed.requestClaude(force: true) }
@@ -401,10 +444,19 @@ struct Panel: View {
         { feed.usageVisible = false }
       } else if page == .macs {
         if feed.pair != nil {
-          FleetView(feed: feed, machine: $machine)
+          FleetView(
+            showAgents: {
+              page = .agents
+              history = false
+              reset()
+            }, feed: feed, machine: $machine)
         } else {
           ScrollView {
-            HealthView(health: feed.health)
+            HealthView(
+              health: feed.health,
+              gpu: feed.resources.flatMap {
+                $0.fresh(feed.now.timeIntervalSince1970) ? $0.gpu : nil
+              })
             if let detail = feed.resources, detail.fresh(feed.now.timeIntervalSince1970) {
               ResourcePanel(data: detail, cpu: feed.health.cpu, history: feed.health.samples)
             }
@@ -412,103 +464,38 @@ struct Panel: View {
             Text("This Mac · No peers paired").foregroundStyle(.secondary)
           }
         }
-      } else if page == .settings {
-        ScrollView {
-          VStack(alignment: .leading, spacing: 16) {
-            Text("Preferences").font(.headline)
-            Toggle("Open at login", isOn: $login).onChange(of: login) { _, value in
-              do {
-                if value {
-                  try SMAppService.mainApp.register()
-                } else {
-                  try SMAppService.mainApp.unregister()
-                }
-                if SMAppService.mainApp.status == .requiresApproval {
-                  SMAppService.openSystemSettingsLoginItems()
-                }
-              } catch { message = error.localizedDescription }
-              login = SMAppService.mainApp.status == .enabled
-            }
-            Toggle("Show CPU and memory in menu bar", isOn: $feed.showHealth)
-            Divider()
-            AlertView(feed: feed)
-            QuotaControls(feed: feed)
-            Toggle("Automatically refresh Claude quota", isOn: $feed.autoClaude)
-            Text(feed.claudeStatus).font(.caption).foregroundStyle(.secondary).fixedSize(
-              horizontal: false, vertical: true)
-            Divider()
-            if feed.ownsClaude, let versions = feed.checks.history, !versions.isEmpty {
-              DisclosureGroup("Claude Code compatibility") {
-                ForEach(versions.keys.sorted(by: >), id: \.self) { v in
-                  HStack {
-                    Text(v).monospacedDigit()
-                    Spacer()
-                    let state = versions[v]
-                    Text(
-                      state == .verified
-                        ? "Verified" : state == .unavailable ? "Unavailable" : "Incompatible"
-                    )
-                    .foregroundStyle(state == .verified ? green : Color.orange)
-                  }.font(.callout).padding(.top, 5)
-                }
-              }
-              Divider()
-            }
-            UpdateControls()
-            Divider()
-            Text("Claude subagents").font(.headline)
-            Text(
-              "Optional hooks show individual Claude subagents. Merge the example into your Claude settings to enable them."
-            ).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-            Button("Copy hook configuration") {
-              if let url = Bundle.main.url(forResource: "claude-hooks", withExtension: "json"),
-                let config = try? String(contentsOf: url, encoding: .utf8)
-              {
-                copyValue(config)
-                message = "Copied. Merge the hooks into ~/.claude/settings.json."
-              }
-            }
-            Divider()
-            Text("Local history").font(.headline)
-            Text(
-              "Keeps seven days of task labels, paths, process details and thread IDs on this Mac. Prompts and responses are never recorded by AgentLineage."
-            ).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-            Button("Show records in Finder") { NSWorkspace.shared.open(directory) }
-            Divider()
-            Text(
-              "Counts live Claude, Codex and Antigravity jobs and observed subagents. Unregistered jobs use folder labels. Native Antigravity activity is estimated. Ended means the exit code was unavailable."
-            ).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-            Spacer()
-          }.frame(maxWidth: .infinity, alignment: .leading).padding(20)
-        }
       } else {
-        if feed.pair != nil {
-          HStack {
-            DevicePicker(feed: feed, machine: $machine)
-            Spacer()
-            let h =
-              machine.isEmpty ? feed.summary : feed.machines.first { $0.id == machine }?.health
-            Text(h?.summary ?? "Offline").font(.caption).foregroundStyle(.secondary)
-          }.padding(.horizontal, 16).padding(.top, 10)
-        } else {
-          HealthView(health: feed.health)
-        }
-        Picker("", selection: $history) {
-          Text("Live  \(scoped(feed.live).count)").tag(false)
-          Text("History  \(scoped(feed.history).count)").tag(true)
-        }.labelsHidden().pickerStyle(.segmented).padding(.horizontal, 16).padding(.top, 15)
-          .onChange(of: history) { _, _ in
-            query = ""
-            selected = nil
-          }
-        filters
-        if (history ? feed.history : feed.live).count > 3 || !query.isEmpty {
+        HStack(spacing: 10) {
+          Picker("Agent status", selection: $history) {
+            Text("Live  \(scoped(feed.live).count)").tag(false)
+            Text("History  \(scoped(feed.history).count)").tag(true)
+          }.labelsHidden().pickerStyle(.segmented).fixedSize()
+            .onChange(of: history) { _, _ in
+              query = ""
+              selected = nil
+            }
+          Spacer(minLength: 0)
+          if feed.pair != nil { DevicePicker(feed: feed, machine: $machine) }
+          Button {
+            showFilters.toggle()
+          } label: {
+            HStack(spacing: 4) {
+              Image(
+                systemName: showFilters || filtered
+                  ? "line.3.horizontal.decrease.circle.fill" : "line.3.horizontal.decrease.circle")
+              Text(filtered ? "Filter (\(filterCount))" : "Filter")
+            }.foregroundStyle(showFilters || filtered ? Color.accentColor : Color.primary)
+          }.buttonStyle(.plain).fixedSize().help("Search and filter agents")
+        }.padding(.horizontal, 16).padding(.vertical, 12)
+        if showFilters {
+          filters
           TextField("Search tasks, threads or process IDs", text: $query).textFieldStyle(
             .roundedBorder
           ).padding(.horizontal, 16).padding(.top, 10)
         }
         if rows.isEmpty {
           VStack(spacing: 10) {
+            if filtered { Button("Clear filters") { reset() } }
             Image(systemName: filtered ? "magnifyingglass" : history ? "clock" : "moon.zzz")
               .font(.system(size: 31, weight: .light)).foregroundStyle(.secondary)
             Text(
@@ -530,14 +517,15 @@ struct Panel: View {
           }.padding().frame(maxWidth: .infinity, maxHeight: .infinity)
         } else {
           ScrollView {
-            LazyVStack(spacing: 8) {
+            LazyVStack(spacing: 2) {
               ForEach(groups, id: \.self) { key in
-                heading(key)
+                Divider().padding(.vertical, 5)
+                heading(key).padding(.bottom, 4)
                 ForEach(rows.filter { groupID($0) == key }) { row in
                   Job(run: row, now: feed.now.timeIntervalSince1970, selected: $selected)
                 }
               }
-            }.padding(.horizontal, 16).padding(.vertical, 10)
+            }.padding(.horizontal, 16).padding(.bottom, 10)
           }
         }
       }
@@ -547,15 +535,7 @@ struct Panel: View {
           .padding(8).onTapGesture { message = "" }
       }
       Divider()
-      HStack {
-        Circle().fill(feed.warning.isEmpty ? green : .orange).frame(width: 6, height: 6)
-        Text(
-          (feed.pair == nil ? "Local  ·  " : "Updated  ·  ")
-            + feed.now.formatted(date: .omitted, time: .standard)
-        ).monospacedDigit()
-        Spacer()
-        Button("Quit AgentLineage") { NSApp.terminate(nil) }.buttonStyle(.plain)
-      }.font(.caption).foregroundStyle(.secondary).padding(.horizontal, 18).padding(.vertical, 12)
+      footer
     }.frame(width: 464, height: panelHeight)
   }
 }

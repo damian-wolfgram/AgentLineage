@@ -5,13 +5,11 @@ enum Page: String, CaseIterable {
   case agents = "Agents"
   case macs = "Macs"
   case usage = "Usage"
-  case settings = "Settings"
   var icon: String {
     switch self {
     case .agents: return "point.3.connected.trianglepath.dotted"
     case .macs: return "desktopcomputer"
     case .usage: return "chart.bar.fill"
-    case .settings: return "gearshape"
     }
   }
 }
@@ -30,7 +28,7 @@ struct Pages: View {
               page == p ? accent.opacity(0.13) : Color.clear, in: RoundedRectangle(cornerRadius: 9))
         }.buttonStyle(.plain).accessibilityAddTraits(page == p ? .isSelected : [])
       }
-    }.padding(4).overlay(RoundedRectangle(cornerRadius: 12).stroke(.secondary.opacity(0.2)))
+    }.padding(4).background(Color.secondary.opacity(0.075), in: RoundedRectangle(cornerRadius: 12))
       .padding(.horizontal, 14).padding(.bottom, 10)
   }
 }
@@ -136,7 +134,7 @@ struct UsagePanel: View {
           UsageCard(provider: p, report: report, time: time, status: feed.claudeStatus)
         }
         Text(
-          "Today starts at local midnight. Counts cover visible session logs, including cached tokens. Quotas reflect provider limits across devices."
+          "Quotas apply across devices. Today’s counts include cached tokens since local midnight."
         ).font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
       }.padding(.horizontal, 16).padding(.vertical, 8)
     }.onAppear { feed.requestClaude() }
@@ -144,69 +142,97 @@ struct UsagePanel: View {
 }
 struct UsageCard: View {
   let provider: Provider, report: UsageReport, time: Double, status: String
-  var tint: Color { provider == .claude ? .brown : provider == .codex ? accent : .purple }
+  @LocalState private var expanded = false
   var body: some View {
     let limits = report.budgets.filter { $0.provider == provider }
     let counts = report.counts.filter { $0.provider == provider }
-    VStack(alignment: .leading, spacing: 7) {
+    let first = Budget.headline(limits, now: time)
+    let multiple = Set(limits.map { $0.account }).count > 1
+    VStack(alignment: .leading, spacing: 9) {
       HStack {
-        Circle().fill(tint).frame(width: 9, height: 9)
         Text(provider.rawValue).font(.headline)
         Spacer()
-        if let t = limits.map({ $0.sampled }).min() {
-          Text("Checked " + (time - t < 60 ? "just now" : "\(Int(max(0,time-t)/60))m ago")).font(
-            .caption
-          ).foregroundStyle(.secondary)
+        if let first {
+          Text(first.fresh(time) ? "\(percent(first)) left" : "Last seen · " + percent(first))
+            .font(.title3.weight(.semibold)).foregroundStyle(color(first)).monospacedDigit()
+        } else {
+          Text("Quota unavailable").foregroundStyle(.secondary)
         }
       }
-      if limits.isEmpty { Text("Quota unavailable").font(.callout).foregroundStyle(.secondary) }
-      ForEach(limits) { q in
-        let fresh = q.fresh(time)
-        let color: Color =
-          !fresh ? .secondary : q.left <= 10 ? .red : q.left <= 25 ? .orange : green
-        VStack(alignment: .leading, spacing: 5) {
+      if let first {
+        meter(first, multiple: multiple)
+      }
+      if limits.contains(where: { !$0.fresh(time) }) {
+        Label("Some readings are stale", systemImage: "clock").foregroundStyle(.secondary).font(
+          .callout)
+      }
+      if provider == .claude
+        && (limits.isEmpty || status.contains("Paused") || status.contains("Stopped")
+          || status.contains("Unavailable"))
+      {
+        Text(status).font(.callout).foregroundStyle(.secondary)
+      }
+      DisclosureGroup(isExpanded: $expanded) {
+        VStack(alignment: .leading, spacing: 9) {
+          ForEach(limits.filter { $0.id != first?.id }) { q in
+            HStack {
+              Text(q.window).lineLimit(2)
+              Spacer()
+              Text(q.fresh(time) ? percent(q) + " left" : "Last seen · " + percent(q))
+                .monospacedDigit()
+            }.font(.callout.weight(.medium))
+            meter(q, multiple: multiple, showWindow: false)
+          }
+          Divider()
           HStack {
-            Text(q.window).lineLimit(1)
-            if Set(limits.map { $0.account }).count > 1 {
-              Text("· " + String(q.account.prefix(4))).foregroundStyle(.secondary)
-            }
+            Text("TODAY").fontWeight(.medium)
             Spacer()
             Text(
-              (fresh ? "" : "Last seen ")
-                + q.left.formatted(.number.precision(.fractionLength(0...1))) + "%"
-            ).fontWeight(.semibold).foregroundStyle(color)
-            Text("· " + q.countdown(time) + " to reset").foregroundStyle(.secondary)
-          }.font(.callout).monospacedDigit()
-          GeometryReader { g in
-            ZStack(alignment: .leading) {
-              Capsule().fill(Color.secondary.opacity(0.16))
-              Capsule().fill(color).frame(width: g.size.width * q.left / 100)
-            }
-          }.frame(height: 6).help("Resets " + Date(timeIntervalSince1970: q.reset).formatted())
+              provider == .agy
+                ? "Conversations"
+                : provider == .codex ? "Reports  ·  Tokens" : "Responses  ·  Tokens")
+          }.font(.callout).foregroundStyle(.secondary)
+          if counts.isEmpty {
+            Text("No activity recorded").font(.caption).foregroundStyle(.secondary)
+          }
+          ForEach(counts) { m in
+            HStack {
+              Text(m.model).lineLimit(1).truncationMode(.middle)
+              Spacer()
+              Text(m.count.formatted() + (provider == .agy ? "" : "  ·  " + m.tokens.formatted()))
+                .monospacedDigit()
+            }.font(.callout)
+          }
+        }.padding(.top, 8)
+      } label: {
+        Text(limits.count > 1 ? "Other limits and activity" : "Activity today").font(.callout)
+      }
+    }.padding(14).background(Color.primary.opacity(0.04), in: RoundedRectangle(cornerRadius: 13))
+  }
+  func percent(_ q: Budget) -> String {
+    q.left.formatted(.number.precision(.fractionLength(0...1))) + "%"
+  }
+  func color(_ q: Budget) -> Color {
+    !q.fresh(time) ? .secondary : q.left <= 10 ? .red : q.left <= 25 ? caution : .primary
+  }
+  func meter(_ q: Budget, multiple: Bool, showWindow: Bool = true) -> some View {
+    VStack(alignment: .leading, spacing: 6) {
+      GeometryReader { geo in
+        Capsule().fill(Color.secondary.opacity(0.15)).overlay(alignment: .leading) {
+          Capsule().fill(q.fresh(time) && q.left > 25 ? Color.accentColor : color(q))
+            .frame(width: geo.size.width * q.left / 100)
         }
-      }
-      if provider == .claude {
-        Text(status).font(.caption).foregroundStyle(.secondary)
-      }
-      Divider()
-      HStack {
-        Text("TODAY").fontWeight(.medium)
-        Spacer()
+      }.frame(height: 6).accessibilityHidden(true)
+      HStack(alignment: .firstTextBaseline) {
+        let tag = multiple ? "Account " + String(q.account.prefix(4)) + " · " : ""
+        Text(tag + (showWindow ? q.window + " · " : "") + "Resets in " + q.countdown(time))
+          .help(Date(timeIntervalSince1970: q.reset).formatted())
+        Spacer(minLength: 4)
         Text(
-          provider == .agy
-            ? "Conversations" : provider == .codex ? "Reports  ·  Tokens" : "Responses  ·  Tokens")
-      }.font(.caption2).foregroundStyle(.secondary)
-      if counts.isEmpty { Text("No activity recorded").font(.caption).foregroundStyle(.secondary) }
-      ForEach(counts) { m in
-        HStack {
-          Text(m.model).lineLimit(1).truncationMode(.middle)
-          Spacer()
-          Text(m.count.formatted() + (provider == .agy ? "" : "  ·  " + m.tokens.formatted()))
-            .monospacedDigit()
-        }.font(.callout)
-      }
-    }.padding(11).background(Color.primary.opacity(0.035), in: RoundedRectangle(cornerRadius: 13))
-      .overlay(RoundedRectangle(cornerRadius: 13).stroke(.secondary.opacity(0.14)))
+          time - q.sampled < 60 ? "Just checked" : "Checked \(Int(max(0,time-q.sampled)/60))m ago"
+        ).fixedSize()
+      }.font(.callout).foregroundStyle(.secondary)
+    }
   }
 }
 struct DevicePicker: View {
@@ -218,7 +244,9 @@ struct DevicePicker: View {
       ForEach(feed.machines) { m in Button(m.device.name) { machine = m.id } }
     } label: {
       Text(feed.machines.first { $0.id == machine }?.device.name ?? "All Macs")
-    }.fixedSize().controlSize(.small)
+    }.lineLimit(1).truncationMode(.middle).controlSize(.regular).frame(
+      maxWidth: machine.isEmpty ? 102 : 183
+    ).help(feed.machines.first { $0.id == machine }?.device.name ?? "All Macs")
   }
 }
 struct QuotaControls: View {

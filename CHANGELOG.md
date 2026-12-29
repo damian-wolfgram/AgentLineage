@@ -1,5 +1,18 @@
 # Release notes
 
+## v0.7.0 — A simpler menu bar
+
+Switch between **Agents**, **Macs** and **Usage**. Open the separate Settings window from the footer or press ⌘, while the panel is open.
+
+- Expand filters to narrow the agent list by provider, project or conversation.
+- Compare Mac load and temperatures at a glance. Expand resources to inspect app activity or expand updates to check rollout details.
+- See the lowest fresh quota per provider first. Expand each provider for additional limits and activity.
+- Top app bars show CPU and GPU percentages or the share of physical memory used.
+
+### Automatic Mac names
+
+Paired Macs follow macOS computer name changes without a restart. The Macs tab, machine selectors, agent details and alerts use the new names. [Keep a fixed label or disable name sharing](docs/fleet.md#computer-names).
+
 ## v0.6.0 — Mac temperatures, memory and top apps
 
 Open **Macs → Resources** to see what’s keeping a Mac busy. CPU and GPU temperatures stay visible when the panel is collapsed. Expand it to compare recent activity and find the apps using the most resources.
