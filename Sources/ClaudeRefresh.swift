@@ -5,13 +5,32 @@ import Foundation
 enum ClaudeOutcome: String, Codable {
   case verified, unavailable, unsupported, unsafe
 }
+enum ClaudeDiagnostic: String, Codable {
+  case initializationTimeout, initializationEnded, missingCommand, incompleteReply
+  case unverifiedAccounting, missingReport, unavailableLimits, cachePending, delayedExit
+}
+
 struct ClaudeSchedule: Codable {
+  var diagnostic: ClaudeDiagnostic?
   var lastAttempt = 0.0, lastVerified = 0.0, retryAfter = 0.0
   var failures = 0, verified = 0
   var outcome: ClaudeOutcome?
   var installation: String?
   var version: String?
   var history: [String: ClaudeOutcome]?
+  // A verified report may precede the CLI's disk write. Reconcile it on the next
+  // local read without issuing another usage request or clearing a safety stop.
+  mutating func reconcileCache(_ budgets: [Budget], now: Double) -> Bool {
+    guard outcome == .unavailable, diagnostic == .cachePending,
+      budgets.contains(where: {
+        $0.provider == .claude && $0.desktop != true && $0.validBudget && $0.sampled >= lastAttempt - 1 && $0.fresh(now)
+      })
+    else { return false }
+    diagnostic = nil
+    if let version { history?[version] = .verified }
+    record(.verified, now: now)
+    return true
+  }
   var blocked: Bool { outcome == .unsafe || (outcome == .unsupported && installation != "absent") }
   func needsCheck(_ identity: String, now: Double, opened: Bool) -> Bool {
     // An installation change invalidates the old refresh schedule.
@@ -27,6 +46,7 @@ struct ClaudeSchedule: Codable {
       history = versions
     }
     if installation != result.identity { failures = 0 }
+    diagnostic = result.diagnostic
     installation = result.identity
     version = result.version
     if let v = result.version {
@@ -49,6 +69,10 @@ struct ClaudeSchedule: Codable {
   mutating func record(_ result: ClaudeOutcome, now: Double) {
     lastAttempt = now
     outcome = result
+    if blocked {
+      retryAfter = 0
+      return
+    }
     if result == .verified {
       lastVerified = now
       verified += 1
@@ -113,12 +137,31 @@ enum ClaudeRefresh {
     else { return .unavailable }
     return .verified
   }
-  static func check(_ binary: ClaudeBinary?, schedule: ClaudeSchedule) -> ClaudeCheck {
+  // A complete terminal result can arrive before the CLI closes stdout.
+  // An interrupted request without complete accounting must never be replayed.
+  static func complete(
+    _ data: Data, timedOut: Bool, cacheCurrent: () -> Bool
+  ) -> (ClaudeOutcome, ClaudeDiagnostic?) {
+    let outcome = validate(data)
+    switch outcome {
+    case .unsafe:
+      return (.unsafe, timedOut ? .incompleteReply : .unverifiedAccounting)
+    case .unsupported: return (.unsupported, .missingReport)
+    case .unavailable: return (.unavailable, .unavailableLimits)
+    case .verified:
+      guard cacheCurrent() else { return (.unavailable, .cachePending) }
+      return (.verified, timedOut ? .delayedExit : nil)
+    }
+  }
+
+  static func check(
+    _ binary: ClaudeBinary?, schedule: ClaudeSchedule, base: URL = home, timeout: Double = 25
+  ) -> ClaudeCheck {
     guard let binary else {
       return ClaudeCheck(identity: "absent", version: nil, outcome: .unsupported)
     }
     let initial = ClaudeCheck(identity: binary.identity, version: nil, outcome: .unavailable)
-    let launcher = home.appendingPathComponent(".local/bin/agentlineage")
+    let launcher = base.appendingPathComponent(".local/bin/agentlineage")
     guard fm.isExecutableFile(atPath: launcher.path) else { return initial }
     var vars = env
     for key in [
@@ -132,7 +175,7 @@ enum ClaudeRefresh {
     let request = Pipe()
     let reply = Pipe()
     task.executableURL = launcher
-    task.currentDirectoryURL = home
+    task.currentDirectoryURL = base
     task.arguments = [prefix + UUID().uuidString] + args
     task.environment = vars
     task.standardInput = request
@@ -155,30 +198,37 @@ enum ClaudeRefresh {
           ("{\"type\":\"control_request\",\"request_id\":\"" + id
             + "\",\"request\":{\"subtype\":\"initialize\"}}\n").utf8))
       var fd = pollfd(fd: read.fileDescriptor, events: Int16(POLLIN), revents: 0)
-      let end = ProcessInfo.processInfo.systemUptime + 25
+      let end = ProcessInfo.processInfo.systemUptime + timeout
       var pending = Data()
       var stream = Data()
-      while pending.count + stream.count < 1_048_576 {
-        let ms = Int32(1000 * (end - ProcessInfo.processInfo.systemUptime))
-        guard ms > 0, poll(&fd, 1, ms) > 0 else { break }
-        let chunk = read.availableData
-        if chunk.isEmpty {
-          if sent {
-            check.outcome = validate(stream + pending)
-            if check.outcome == .verified {
-              guard binary.unchanged,
-                let file = try? Data(contentsOf: home.appendingPathComponent(".claude.json")),
-                QuotaReader.claudeLimits(file, device: "local").contains(where: {
-                  $0.sampled >= start - 1 && $0.reset > start
-                })
-              else {
-                check.outcome = .unavailable
-                return check
-              }
-            }
-          }
+      var bytes = [UInt8](repeating: 0, count: 16384)
+      func finishReply(timedOut: Bool) -> ClaudeCheck {
+        guard sent else {
+          check.diagnostic = timedOut ? .initializationTimeout : .initializationEnded
           return check
         }
+        (check.outcome, check.diagnostic) = complete(stream + pending, timedOut: timedOut) {
+          guard binary.unchanged,
+            let file = try? Data(contentsOf: base.appendingPathComponent(".claude.json"))
+          else { return false }
+          return QuotaReader.claudeLimits(file, device: "local").contains {
+            $0.validBudget && $0.sampled >= start - 1 && $0.fresh(Date().timeIntervalSince1970)
+          }
+        }
+        return check
+      }
+      while pending.count + stream.count < 1_048_576 {
+        let ms = Int32(1000 * (end - ProcessInfo.processInfo.systemUptime))
+        if ms <= 0 { return finishReply(timedOut: true) }
+        let ready = poll(&fd, 1, ms)
+        if ready == 0 { return finishReply(timedOut: true) }
+        if ready < 0 && errno == EINTR { continue }
+        guard ready > 0, fd.revents & Int16(POLLERR | POLLNVAL) == 0 else { return check }
+        let length = Darwin.read(fd.fd, &bytes, bytes.count)
+        if length < 0 && errno == EINTR { continue }
+        guard length >= 0 else { return check }
+        let chunk = Data(bytes.prefix(length))
+        if chunk.isEmpty { return finishReply(timedOut: false) }
         if sent {
           stream.append(chunk)
           continue
@@ -190,7 +240,7 @@ enum ClaudeRefresh {
           guard frame["type"] as? String == "control_response" else { continue }
           guard binary.unchanged else { return check }
           guard let info = handshake(frame, id: id) else {
-            check.outcome = .unsupported
+            check.diagnostic = .initializationEnded
             return check
           }
           check.version = info.version
@@ -199,11 +249,13 @@ enum ClaudeRefresh {
             return check
           }
           guard info.supportsUsage else {
+            check.diagnostic = .missingCommand
             check.outcome = .unsupported
             return check
           }
           // No user input is sent until this very process reports the built-in command.
           check.outcome = .unsafe
+          check.diagnostic = .incompleteReply
           let message =
             #"{"type":"user","message":{"role":"user","content":"/usage"},"session_id":"","parent_tool_use_id":null}"#
           try write.write(contentsOf: Data((message + "\n").utf8))
@@ -234,6 +286,7 @@ struct ClaudeCheck {
   let identity: String
   var version: String?
   var outcome: ClaudeOutcome
+  var diagnostic: ClaudeDiagnostic? = nil
 }
 struct ClaudeBinary {
   let path: URL, identity: String

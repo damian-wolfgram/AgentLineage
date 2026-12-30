@@ -49,8 +49,11 @@ extension Feed {
     let clock = Date().timeIntervalSince1970
     guard !reading else { return }
     let schedule = checks
+    let desktop = desktopRefresh && ownsClaude
+    let readDesktop = desktop && (clock - lastDesktopCheck >= 300 || clock < lastDesktopCheck)
+    if readDesktop { lastDesktopCheck = clock }
     let inspect =
-      autoClaude && ownsClaude
+      autoClaude && ownsClaude && !desktop
       && (clock - lastInspection >= 30 || pendingOpen || force
         || schedule.due(now: clock, opened: false))
     let binary = inspect ? ClaudeBinary.installed() : nil
@@ -59,21 +62,27 @@ extension Feed {
       inspect && schedule.needsCheck(binary?.identity ?? "absent", now: clock, opened: pendingOpen)
     verifying = check
     pendingOpen = false
-    guard check || force || clock - lastRead > 60 || clock < lastRead else { return }
+    guard readDesktop || check || force || clock - lastRead > 60 || clock < lastRead else { return }
     lastRead = clock
     reading = true
     let id = pair?.local.id ?? "local"
     DispatchQueue.global(qos: .utility).async { [self] in
+      let desktopResult = readDesktop ? DesktopAccess.refresh() : nil
       let outcome = check ? ClaudeRefresh.check(binary, schedule: schedule) : nil
       let report = self.reader.read(id, force: force)
       DispatchQueue.main.async { [self] in
+        if let desktopResult {
+          self.desktopStatus = desktopResult
+          UserDefaults.standard.set(desktopResult, forKey: "desktopQuotaStatus")
+          UserDefaults.standard.set(clock, forKey: "desktopQuotaAttempt")
+        }
         if let outcome {
           self.verifying = false
           let notify = self.checks.finish(outcome, now: clock)
           self.checks.save()
-          if notify && self.autoClaude {
+          if notify && self.autoClaude && outcome.diagnostic != .cachePending {
             let content = UNMutableNotificationContent()
-            content.title = "Claude quota refresh paused"
+            content.title = outcome.outcome == .unavailable ? "Claude quota refresh delayed" : "Claude quota refresh paused"
             content.body = self.claudeStatus
             UNUserNotificationCenter.current().add(
               UNNotificationRequest(
@@ -86,6 +95,9 @@ extension Feed {
               }
             }
           }
+        }
+        if self.checks.reconcileCache(report.budgets, now: Date().timeIntervalSince1970) {
+          self.checks.save()
         }
         self.localUsage = report
         self.reading = false
@@ -164,13 +176,16 @@ struct UsageCard: View {
       if let first {
         meter(first, multiple: multiple)
       }
+      if first?.desktop == true {
+        Text(first?.automaticDesktop == true ? "Claude Desktop · Automatic" : "Claude Desktop · Manual reading").font(.callout).foregroundStyle(.secondary)
+      }
       if limits.contains(where: { !$0.fresh(time) }) {
         Label("Some readings are stale", systemImage: "clock").foregroundStyle(.secondary).font(
           .callout)
       }
       if provider == .claude
         && (limits.isEmpty || status.contains("Paused") || status.contains("Stopped")
-          || status.contains("Unavailable"))
+          || status.contains("Unavailable") || status.contains("Cache only"))
       {
         Text(status).font(.callout).foregroundStyle(.secondary)
       }
@@ -230,9 +245,8 @@ struct UsageCard: View {
         Text(tag + (showWindow ? q.window + " · " : "") + "Resets in " + q.countdown(time))
           .help(Date(timeIntervalSince1970: q.reset).formatted())
         Spacer(minLength: 4)
-        Text(
-          time - q.sampled < 60 ? "Just checked" : "Checked \(Int(max(0,time-q.sampled)/60))m ago"
-        ).fixedSize()
+        Text(q.age(time)).fixedSize()
+          .help(Date(timeIntervalSince1970: q.sampled).formatted())
       }.font(.callout).foregroundStyle(.secondary)
     }
   }

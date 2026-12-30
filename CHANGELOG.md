@@ -1,5 +1,14 @@
 # Release notes
 
+## v0.7.2 — Claude Desktop limits and quota recovery
+
+- Read Claude Desktop plan limits every five minutes using opt-in macOS Accessibility access. Share the resulting values with paired Macs.
+- Use the Desktop Usage dashboard when the chat button is unavailable. Import a reading manually if needed.
+
+- Recover verified results when Claude delays closing its output or writing the quota cache.
+- Retry interrupted initialization with backoff. Keep automatic requests paused after missing or nonzero accounting.
+- Share cache-only status between Macs and show older readings in hours and days.
+
 ## v0.7.1 — Launch recovery and update alerts
 
 - Background Agents counts headless jobs and supported subagents. Hover over the count for details.

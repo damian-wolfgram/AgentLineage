@@ -9,6 +9,7 @@ struct Machine: Identifiable {
   var usage: UsageReport? = nil
   var resources: Resources? = nil
   var appUpdate: MacUpdate? = nil
+  var claudeCacheOnly: Bool? = nil
   var id: String { device.id }
   var count: Int { jobs.filter { $0.live }.count }
   var detail: String {
@@ -50,6 +51,7 @@ extension Feed {
           }
           snapshot.appUpdate = Updates.shared.summary(receiver: !ownsClaude)
           snapshot.installIntent = Updates.shared.intent
+          if ownsClaude && autoClaude { snapshot.claudeCacheOnly = checks.blocked && !desktopRefresh }
           if !ownsClaude && autoClaude { snapshot.claudeRequest = askedAt }
           try snapshot.save(pair.local)
           lastWrite = time
@@ -68,7 +70,7 @@ extension Feed {
           device: d.displaying(s?.computerName), health: s?.fresh(time) == true ? s?.health : nil,
           time: s?.time,
           jobs: s?.rows(d, at: time) ?? [], usage: s?.usage, resources: s?.resources,
-          appUpdate: s?.appUpdate)
+          appUpdate: s?.appUpdate, claudeCacheOnly: s?.claudeCacheOnly)
       }
     }
     warnUsage()

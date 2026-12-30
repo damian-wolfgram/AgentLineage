@@ -74,6 +74,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
         + hint + "\n" + backgroundHelp
       button?.setAccessibilityLabel(details + hint + ". " + backgroundHelp)
     }
+    if DesktopAccess.enabled && UserDefaults.standard.bool(forKey: "requestDesktopPermission") {
+      UserDefaults.standard.removeObject(forKey: "requestDesktopPermission")
+      DesktopAccess.requestPermission()
+    }
     Updates.trial { [self] in startMonitoring() }
   }
   func startMonitoring() {
@@ -188,15 +192,36 @@ if CommandLine.arguments.contains("--fleet") {
   }
   exit(0)
 }
+if CommandLine.arguments.contains("--desktop-refresh-status") {
+  let defaults = UserDefaults.standard
+  print("Enabled", DesktopAccess.enabled, "Attempt", defaults.double(forKey: "desktopQuotaAttempt"),
+    "Status", defaults.string(forKey: "desktopQuotaStatus") ?? "Waiting")
+  exit(0)
+}
 if CommandLine.arguments.contains("--claude-refresh-status") {
   let c = ClaudeSchedule.saved
   print(
     "Claude Code", c.version ?? "unknown", "compatibility",
     c.history?.mapValues { $0.rawValue } ?? [:])
+  print("Diagnostic", c.diagnostic?.rawValue ?? "none", "cache only", c.blocked)
   print(
     "enabled", UserDefaults.standard.bool(forKey: "autoClaude"), "outcome",
     c.outcome?.rawValue ?? "none", "verified", c.verified, "attempt", c.lastAttempt,
     "last verified", c.lastVerified, "retry", c.retryAfter)
+  exit(0)
+}
+if CommandLine.arguments.dropFirst().first == "--import-claude-desktop" {
+  let now = Date().timeIntervalSince1970
+  let config = try Data(contentsOf: home.appendingPathComponent(".claude.json"))
+  guard let reading = DesktopQuota.capture(Array(CommandLine.arguments.dropFirst(2)), config: config, now: now)
+  else { print("Invalid or expired reading. Supply observation time, then window, percent used and reset time."); exit(2) }
+  let file = DesktopQuota.file
+  if let data = try? Data(contentsOf: file), let old = try? JSONDecoder().decode(DesktopQuota.self, from: data),
+    old.account == reading.account && old.sampled >= reading.sampled { exit(2) }
+  try fm.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true,
+    attributes: [.posixPermissions: 0o700])
+  try JSONEncoder().encode(reading).write(to: file, options: .atomic)
+  print("Imported", reading.limits.count, "Claude Desktop windows")
   exit(0)
 }
 if CommandLine.arguments.contains("--usage") {

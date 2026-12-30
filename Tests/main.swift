@@ -332,6 +332,83 @@ do {
     {"type":"result","subtype":"success","is_error":false,"num_turns":0,"total_cost_usd":0,"duration_api_ms":0,"modelUsage":{},"usage":{"input_tokens":0,"output_tokens":0,"cache_creation_input_tokens":0,"cache_read_input_tokens":0}}
     """
   precondition(ClaudeRefresh.validate(Data(sample.utf8)) == .verified)
+  let reply = Data(sample.utf8)
+  let delayed = ClaudeRefresh.complete(reply, timedOut: true) { true }
+  precondition(delayed.0 == .verified && delayed.1 == .delayedExit)
+  precondition(ClaudeRefresh.complete(reply, timedOut: true) { false }.0 == .unavailable)
+  let partial = Data(sample.prefix { $0 != "\n" }.utf8)
+  precondition(ClaudeRefresh.complete(partial, timedOut: true) { true }.0 == .unsafe)
+  let charged = Data(sample.replacingOccurrences(of: "input_tokens\":0", with: "input_tokens\":1").utf8)
+  precondition(ClaudeRefresh.complete(charged, timedOut: true) { true }.0 == .unsafe)
+  let fixture = tmp.appendingPathComponent("quota-test")
+  let bin = fixture.appendingPathComponent(".local/bin")
+  try fm.createDirectory(at: bin, withIntermediateDirectories: true)
+  let launcher = bin.appendingPathComponent("agentlineage")
+  let calls = fixture.appendingPathComponent("requests")
+  let mode = fixture.appendingPathComponent("mode")
+  let script = #"""
+    #!/bin/sh
+    read -r request
+    if [ "$(cat mode)" = "preflight" ]; then exec /bin/sleep 5; fi
+    id=$(echo "$request" | /usr/bin/sed -E 's/.*"request_id":"([^"]+)".*/\1/')
+    printf '%s\n' '{"type":"control_response","response":{"request_id":"'"$id"'","subtype":"success","response":{"claude_code_version":"2.1.358","commands":[{"name":"usage"}]}}}'
+    read -r input || exit 1
+    echo "$input" >> requests
+    if [ "$(cat mode)" = "complete" ]; then
+      cat reply
+    fi
+    exec /bin/sleep 5
+    """#
+  try Data(script.utf8).write(to: launcher)
+  try fm.setAttributes([.posixPermissions: 0o700], ofItemAtPath: launcher.path)
+  try reply.write(to: fixture.appendingPathComponent("reply"))
+  let binary = ClaudeBinary(launcher)!
+  var state = ClaudeSchedule()
+  func attempt(_ name: String) throws -> ClaudeCheck {
+    try Data(name.utf8).write(to: mode)
+    return ClaudeRefresh.check(binary, schedule: state, base: fixture, timeout: 1.5)
+  }
+  let before = try attempt("preflight")
+  precondition(before.outcome == .unavailable && before.diagnostic == .initializationTimeout)
+  precondition(!fm.fileExists(atPath: calls.path))
+  _ = state.finish(before, now: now)
+  precondition(state.needsCheck(binary.identity, now: now + 300, opened: false))
+  let quota = """
+    {"cachedUsageUtilization":{"fetchedAtMs":\(Date().timeIntervalSince1970 * 1000),"utilization":{"five_hour":{"utilization":20,"resets_at":"2099-01-01T00:00:00Z"}}}}
+    """
+  try Data(quota.utf8).write(to: fixture.appendingPathComponent(".claude.json"))
+  let recovered = try attempt("complete")
+  precondition(recovered.outcome == .verified && recovered.diagnostic == .delayedExit)
+  _ = state.finish(recovered, now: now + 300)
+  let interrupted = try attempt("partial")
+  precondition(interrupted.outcome == .unsafe && interrupted.diagnostic == .incompleteReply)
+  _ = state.finish(interrupted, now: now + 600)
+  let restoredState = try JSONDecoder().decode(ClaudeSchedule.self, from: JSONEncoder().encode(state))
+  precondition(!restoredState.needsCheck(binary.identity, now: now + 86400, opened: true))
+  precondition(!restoredState.allows("2.1.358"))
+  let blocked = try attempt("complete")
+  precondition(blocked.outcome == .unsafe)
+  let requests = try String(contentsOf: calls, encoding: .utf8).split(separator: "\n")
+  precondition(requests.count == 2 && requests.allSatisfy { $0.contains("/usage") })
+  let cached = QuotaReader.claudeLimits(Data(quota.utf8), device: "local")
+  precondition(cached.first?.left == 80 && cached.first?.fresh(now) == true)
+  precondition(cached.first?.age(cached[0].sampled + 1300 * 60) == "Checked 21h 40m ago")
+  var pending = ClaudeSchedule()
+  _ = pending.finish(ClaudeCheck(identity: "fixture", version: "2.1.358",
+    outcome: .unavailable, diagnostic: .cachePending), now: now)
+  precondition(!pending.reconcileCache([], now: now))
+  precondition(pending.reconcileCache(cached, now: now))
+  precondition(pending.outcome == .verified && pending.verified == 1 && pending.retryAfter == 0)
+  precondition(!state.reconcileCache(cached, now: now))
+  precondition(state.blocked)
+  let sourceMac = Device(id: "source", name: "Source", ip: "100.100.1.1")
+  var packet = Snapshot(sourceMac, Health(cpu: 10, pressure: .normal, samples: []), [], at: now,
+    usage: UsageReport(day: now, asOf: now, budgets: cached, counts: []))
+  packet.claudeCacheOnly = true
+  let received = Snapshot.decode(try JSONEncoder().encode(packet), sourceMac)
+  precondition(received?.claudeCacheOnly == true && received?.usage?.budgets == cached)
+  print("PASS · preflight retry, delayed exit, incomplete accounting, no replay, cache sharing and age")
+
   precondition(
     ClaudeRefresh.validate(
       Data(
@@ -580,4 +657,58 @@ do {
   precondition(retry.next(connected: true) == 5)
   precondition(retry.next(connected: false) == 10)
   print("PASS · SSH retry growth, cap and reset")
+}
+
+do {
+  let config = Data(#"{"oauthAccount":{"accountUuid":"example"}}"#.utf8)
+  let other = Data(#"{"oauthAccount":{"accountUuid":"other"}}"#.utf8)
+  let iso = ISO8601DateFormatter()
+  let stamp = iso.string(from: Date(timeIntervalSince1970: now))
+  let reset = iso.string(from: Date(timeIntervalSince1970: now + 3600))
+  let fields = [stamp, "5 hours", "100", reset, "Weekly", "30", reset]
+  let sample = DesktopQuota.capture(fields, config: config, now: now)!
+  precondition(sample.limits.map(\.left) == [0, 70])
+  precondition(sample.select([], config: other, now: now).isEmpty)
+  precondition(DesktopQuota.capture(fields, config: config, now: now + 901) == nil)
+  precondition(DesktopQuota.capture(fields + ["Weekly", "10", reset], config: config, now: now) == nil)
+  let newer = Budget(provider: .claude, account: sample.account, window: "Weekly", left: 60,
+    reset: now + 3600, sampled: now + 30)
+  precondition(sample.select([newer], config: config, now: now + 30) == [newer])
+  var check = ClaudeSchedule()
+  _ = check.finish(ClaudeCheck(identity: "fixture", version: "2.1.358", outcome: .unavailable,
+    diagnostic: .cachePending), now: now)
+  precondition(!check.reconcileCache(sample.limits, now: now))
+  print("PASS · Desktop quota import, account binding, expiry, newer cache and verification isolation")
+}
+
+do {
+  let config = Data(#"{"oauthAccount":{"accountUuid":"sample"}}"#.utf8)
+  let instant = Date(timeIntervalSince1970: epoch("2026-12-30T03:25:31Z")!)
+  var calendar = Calendar(identifier: .gregorian)
+  calendar.timeZone = TimeZone(identifier: "America/Los_Angeles")!
+  let rows = [
+    ("5-hour limit", "100% used · Resets at 7:50 PM"),
+    ("Weekly · All models", "30% used · Resets Mon 2:00 AM"),
+    ("Weekly · Fable", "0% used · Resets Mon 2:00 AM"),
+  ]
+  let report = DesktopLimits.parse(rows, config: config, now: instant, calendar: calendar)!
+  precondition(report.limits.map(\.left) == [0, 70, 100])
+  precondition(report.limits[0].reset == epoch("2026-12-30T03:50:00Z"))
+  precondition(report.limits[1].reset == epoch("2027-01-04T10:00:00Z"))
+  precondition(DesktopLimits.parse(rows + [rows[0]], config: config, now: instant, calendar: calendar) == nil)
+  precondition(DesktopLimits.parse(Array(rows.dropFirst()), config: config, now: instant, calendar: calendar) == nil)
+  precondition(DesktopLimits.parse(rows, config: config, now: instant.addingTimeInterval(1800), calendar: calendar) == nil)
+  print("PASS · Claude Desktop limits, time zones, weekly rollover and rejection of ambiguous readings")
+}
+
+do {
+  let config = Data(#"{"oauthAccount":{"accountUuid":"sample"}}"#.utf8)
+  let instant = Date(timeIntervalSince1970: epoch("2026-12-30T03:53:30Z")!)
+  let rows = [
+    ("reset", "Resets Wed 12:50 AM"), ("Current session", "7"),
+    ("reset", "Resets Monday 2:00 AM"), ("This week", "30"), ("Fable", "0")
+  ]
+  let report = DesktopLimits.dashboard(rows, config: config, now: instant)
+  precondition(report?.limits.map(\.left) == [93, 70, 100])
+  print("PASS · Desktop dashboard session and weekly limits")
 }

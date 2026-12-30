@@ -21,6 +21,8 @@ func usageTag(_ id: String) -> String {
 struct Budget: Codable, Identifiable, Equatable {
   let provider: Provider, account: String, window: String
   let left: Double, reset: Double, sampled: Double
+  var desktop: Bool? = nil
+  var automaticDesktop: Bool? = nil
   var id: String { provider.rawValue + "|" + account + "|" + window }
   func fresh(_ now: Double) -> Bool { reset > now && (-30...900).contains(now - sampled) }
   var validBudget: Bool {
@@ -35,6 +37,13 @@ struct Budget: Codable, Identifiable, Equatable {
       if a.left != b.left { return a.left < b.left }
       return a.reset < b.reset
     }
+  }
+  func age(_ now: Double) -> String {
+    let minutes = Int(max(0, now - sampled) / 60)
+    if minutes == 0 { return "Just checked" }
+    if minutes < 60 { return "Checked \(minutes)m ago" }
+    if minutes < 1440 { return "Checked \(minutes / 60)h \(minutes % 60)m ago" }
+    return "Checked \(minutes / 1440)d \(minutes / 60 % 24)h ago"
   }
   func countdown(_ now: Double) -> String {
     let mins = Int(ceil(max(0, reset - now) / 60))
@@ -371,6 +380,48 @@ final class UsageCounter {
     return found ? ids.count : nil
   }
 }
+// A manually observed Desktop reading stays separate from Claude Code's files.
+struct DesktopQuota: Codable {
+  let sampled: Double
+  let account: String
+  var limits: [Budget]
+  static let file = directory.deletingLastPathComponent().appendingPathComponent("ClaudeDesktopQuota.json")
+
+  static func account(_ config: Data) -> String? {
+    guard let user = jsonMap(config)["oauthAccount"] as? ObjectMap,
+      let id = user["accountUuid"] as? String, !id.isEmpty else { return nil }
+    return usageTag(id)
+  }
+
+  static func capture(_ fields: [String], config: Data, now: Double) -> Self? {
+    guard let account = account(config), let stamp = fields.first, let sampled = epoch(stamp),
+      (-30...900).contains(now - sampled), fields.count >= 4, (fields.count - 1) % 3 == 0
+    else { return nil }
+    var limits: [Budget] = []
+    for i in stride(from: 1, to: fields.count, by: 3) {
+      let name = fields[i]
+      guard name == "5 hours" || name == "Weekly" || name.hasPrefix("Weekly · "),
+        let used = Int(fields[i+1]), (0...100).contains(used),
+        let reset = epoch(fields[i+2]), reset > now, reset <= sampled + 604800,
+        !limits.contains(where: { $0.window == name }) else { return nil }
+      let value = Budget(provider: .claude, account: account, window: name,
+        left: Double(100-used), reset: reset, sampled: sampled, desktop: true)
+      guard value.validBudget else { return nil }
+      limits.append(value)
+    }
+    return Self(sampled: sampled, account: account, limits: limits)
+  }
+
+  func select(_ current: [Budget], config: Data, now: Double) -> [Budget] {
+    guard Self.account(config) == account, sampled <= now + 30,
+      limits.allSatisfy({ $0.validBudget && $0.provider == .claude && $0.account == account
+        && $0.sampled == sampled && $0.desktop == true }),
+      !current.contains(where: { $0.sampled >= sampled })
+    else { return current }
+    return limits
+  }
+}
+
 final class UsageReader {
   let counter = UsageCounter()
   var cached = [Budget](), lastCheck = 0.0
@@ -394,10 +445,12 @@ final class UsageReader {
         }
       }
     }
-    let c =
-      (try? Data(contentsOf: home.appendingPathComponent(".claude.json"))).map {
-        QuotaReader.claudeLimits($0, device: device)
-      } ?? []
+    let config = (try? Data(contentsOf: home.appendingPathComponent(".claude.json"))) ?? Data()
+    var c = QuotaReader.claudeLimits(config, device: device)
+    if let data = try? Data(contentsOf: DesktopQuota.file),
+      let reading = try? JSONDecoder().decode(DesktopQuota.self, from: data) {
+      c = reading.select(c, config: config, now: now)
+    }
     let counts = counter.scan(date)
     return UsageReport(
       day: counter.day, asOf: now,

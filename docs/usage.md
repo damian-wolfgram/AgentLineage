@@ -15,6 +15,8 @@ On paired Macs, choose **Usage → All Macs** for the combined view. The selecto
 
 ## Automatic Claude refresh
 
+Choose [Claude Desktop](#automatic-claude-desktop-readings) for readings without model prompts. The following setup applies to Claude Code. Desktop mode takes precedence when enabled.
+
 Automatic checks start **off**. Once enabled, AgentLineage checks compatibility automatically after a Claude Code update. Existing users keep their refresh preference. You can always use the [manual check](#check-each-provider).
 
 ### Set up the checking Mac
@@ -30,7 +32,7 @@ Automatic checks start **off**. Once enabled, AgentLineage checks compatibility 
    AgentLineage looks for `claude` in `~/.local/bin`, `/opt/homebrew/bin` and `/usr/local/bin`, in that order. If you have multiple installations, compare the version shown in Settings → Usage with your Terminal result.
 
 3. In the menu app, open **Settings → Usage** and turn on **Automatically refresh Claude quota**. On two Macs sharing one subscription, enable this on both. Leave the initiating Mac awake with AgentLineage running.
-4. Open **Usage** and select **All Macs** if paired. Look for the refresh status under Claude. The checking Mac shows the last check’s token status. The receiver shows **Shared by paired Mac**.
+4. Open **Usage** and select **All Macs** if paired. Look for the refresh status under Claude. The checking Mac shows the last check’s token status. The receiver shows the shared status, including when the checking Mac is using its cache only.
 
 <img src="claude-compatibility.png" width="680" alt="Claude refresh and compatibility settings">
 
@@ -39,6 +41,36 @@ Automatic checks start **off**. Once enabled, AgentLineage checks compatibility 
 AgentLineage runs Claude Code’s built-in `/usage` command in safe mode with tools disabled and session persistence off. It contacts the provider for subscription data. Background checks run about every five minutes. Opening Usage on either Mac can request an earlier check if two minutes have elapsed since the last attempt.
 
 The receiving Mac does not take over when disconnected. Pausing sharing stops the exchange of snapshots. To stop local checks, turn off automatic refresh on the initiating Mac. The launcher keeps a local record of each check. AgentLineage excludes these records from agent counts and shared job history and discards the command output after validation.
+
+### Recovering from a delayed response
+
+If initialization times out before sending `/usage`, AgentLineage retries with increasing delays. If Claude sends a complete, verified zero-token report but keeps its output open, AgentLineage checks the received result at the timeout. A delayed cache write can complete verification on the next local read without sending another command.
+
+When accounting is incomplete or reports model activity, AgentLineage stops automatic requests for that version. Both Macs continue to show new readings when Claude updates its local cache. **Cache only** identifies this state. A new reading does not clear the safety stop. For a fresh reading, run `/usage` on the checking Mac.
+
+The status command reports a diagnostic category for new checks. Older failures may have no diagnostic. The app keeps no raw response.
+
+### Automatic Claude Desktop readings
+
+On the checking Mac, open **Settings → Usage** and enable **Read Claude Desktop limits automatically**. Use the same account in Claude Desktop and Claude Code. Keep one Claude Desktop window open in the background. AgentLineage checks every five minutes and skips checks while Claude is in the foreground. **Check Desktop now** requests a reading on demand.
+
+On macOS 27.3 or later, open **System Settings → Privacy & Security → System & App Protection Override**. Add AgentLineage, choose **Choose Apps**, and set Claude Desktop to **Always** for unattended checks. Approve the macOS prompt with Touch ID or your password. Choose only Claude Desktop. **Ask First** can prevent scheduled checks. On older macOS versions, open **System Settings → Privacy & Security → Accessibility** and enable AgentLineage. The permission allows app control. You can turn off the feature and revoke the permission at any time.
+
+AgentLineage briefly opens the usage panel to read displayed percentages and reset times. If the chat has no usage button, leave **Claude Desktop → Settings → Usage** open in the background. Expand **This week** to include Fable. The app skips minimized windows. A displayed limit can remain unchanged between readings. The timestamp records when AgentLineage observed it. The monitoring Mac shares those values through the existing connection. The receiving Mac needs no Accessibility permission. Desktop mode skips Claude Code checks. If the panel is unavailable, the most recent reading ages normally. No chat messages or model requests are sent.
+
+To verify a reading, open **Usage → All Macs** and look for **Claude Desktop · Automatic**. Compare the observation time after five minutes. On the checking Mac, run `~/Applications/AgentLineage.app/Contents/MacOS/AgentLineage --desktop-refresh-status` for the last attempt and status. The receiving Mac gets the shared sample and does not run a second check.
+
+### Import a Claude Desktop reading
+
+Claude Desktop can show current plan limits while the Claude Code cache still contains an older reading. On the checking Mac, use the following command with the time you observed the limits, then each window name, percentage **used** and reset time. Use ISO 8601 timestamps with a time zone. This example uses sample values.
+
+```sh
+~/Applications/AgentLineage.app/Contents/MacOS/AgentLineage --import-claude-desktop \
+  2027-01-01T12:00:00Z '5 hours' 20 2027-01-01T15:00:00Z \
+  Weekly 30 2027-01-04T10:00:00Z
+```
+
+Use this only when both apps are signed into the same account. AgentLineage associates the reading with the active Claude Code account and labels it **Claude Desktop · Manual reading**. The import accepts readings from the last 15 minutes. The next scan shares it with paired Macs. A newer Claude Code cache replaces it. Manual readings cannot clear a safety stop or verify token accounting.
 
 ### When Claude Code updates
 

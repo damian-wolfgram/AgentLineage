@@ -2,11 +2,17 @@
 
 **Track Claude Code, Codex and Antigravity from the macOS menu bar.** See which conversation started each job, how much quota remains and when it resets. Use one Mac or pair several over Tailscale.
 
-[Download v0.7.1 for Apple silicon](https://github.com/damian-wolfgram/AgentLineage/releases/download/v0.7.1/AgentLineage-0.7.1-macOS-arm64.zip) · [Install](#install) · [Build from source](#build-from-source) · [Release notes](https://github.com/damian-wolfgram/AgentLineage/releases/tag/v0.7.1)
+[Download v0.7.2 for Apple silicon](https://github.com/damian-wolfgram/AgentLineage/releases/download/v0.7.2/AgentLineage-0.7.2-macOS-arm64.zip) · [Install](#install) · [Build from source](#build-from-source) · [Release notes](https://github.com/damian-wolfgram/AgentLineage/releases/tag/v0.7.2)
 
-## What’s new in v0.7.1
+## What’s new in v0.7.2
 
-The **Background Agents** count includes headless jobs and supported subagents. Hover over it for details. Paired Macs now wait longer between failed SSH connections, up to five minutes. A successful exchange restores the normal schedule. Open **Settings** from the footer or press **⌘,** with the panel open. The window groups preferences under General, Notifications, Sharing, Usage, Integrations and Updates.
+**Automatic Claude Desktop readings** let you monitor plan limits without sending a model prompt. On the Mac that initiates SSH, open **Settings → Usage** and enable **Read Claude Desktop limits automatically**. Grant macOS Accessibility access and keep Claude Desktop open in the background. When the chat has no usage button, leave **Claude Desktop → Settings → Usage** open. The other Mac receives the readings over the existing connection.
+
+[Set up Desktop refresh and Accessibility](docs/usage.md#automatic-claude-desktop-readings) · [Import a reading manually](docs/usage.md#import-a-claude-desktop-reading)
+
+**Claude Code quota recovery** handles delayed replies and cache writes. If Claude sends complete zero-token accounting before the timeout, AgentLineage can use the result even if the process takes longer to exit. Initialization failures retry with backoff.
+
+If Claude Code accounting is incomplete or reports model activity, the checking Mac switches to **Cache only**. AgentLineage reads new cached values without replaying the request. Older readings show hours and days. [Troubleshoot Claude quota refresh](docs/usage.md#recovering-from-a-delayed-response)
 
 | Background Agents | Macs | Usage |
 | --- | --- | --- |
@@ -15,7 +21,7 @@ The **Background Agents** count includes headless jobs and supported subagents. 
 
 ### Settings window
 
-[![AgentLineage Settings with the Updates pane selected](docs/settings.png)](docs/settings.png)
+[![AgentLineage Settings with the Usage pane selected](docs/settings.png)](docs/settings.png)
 
 *Screenshots use sample data. Select an image to view it at full size.*
 
@@ -23,7 +29,7 @@ The **Background Agents** count includes headless jobs and supported subagents. 
 
 ## Automatic updates and rollback
 
-**Coming from v0.4.2 or earlier?** [Install v0.7.1 manually](#install) once on each Mac. Running agents continue independently while you replace the menu app.
+**Coming from v0.4.2 or earlier?** [Install v0.7.2 manually](#install) once on each Mac. Running agents continue independently while you replace the menu app.
 
 In **Settings → Updates**, turn on **Automatically check for updates** to check GitHub every six hours. Enable **Automatically install updates** to apply signed releases in the background. New installs check automatically. Installation and release notifications are optional. A blue arrow in the menu bar and an **Install now** banner indicate an available update. You can also choose **Check for Updates Now**.
 
@@ -33,13 +39,15 @@ Paired Macs coordinate installation when connected. The receiving Mac waits 15 m
 
 ## Automatic Claude Code compatibility checks
 
+Desktop refresh takes precedence when enabled. The following instructions apply to Claude Code refresh.
+
 When Claude Code updates, AgentLineage checks whether the new version supports the built-in `/usage` command. Compatible updates can continue refreshing quota without waiting for another AgentLineage release.
 
 1. [Install the launcher](#set-up-the-launcher) and turn on **Settings → Usage → Automatically refresh Claude quota**. The switch starts off. If you already enabled it, leave it on.
 2. Open **Settings → Usage** to see the current version and result. Checks run about every five minutes. Opening Usage can request an earlier check after two minutes.
 3. Expand **Settings → Usage → Claude Code compatibility** for results by version. On paired Macs, the Mac that initiates SSH checks Claude and shares the reading.
 
-If Claude reports model activity or omits required accounting, AgentLineage pauses automatic checks for that version. Temporary failures retry with increasing delays. Live tests with Claude Code 2.1.355 and 2.1.358 reported zero turns, zero tokens and $0 cost. Accounting is available only after a check finishes, so the first check on a future version carries some risk.
+If Claude reports model activity or omits required accounting, AgentLineage pauses automatic checks for that version. Initialization failures retry with increasing delays. A prior successful check cannot guarantee zero usage on a later request. Accounting is available only after a check finishes, so the first check on a future version carries some risk.
 
 [Setup and troubleshooting](docs/usage.md#automatic-claude-refresh) · [What happens after an update](docs/usage.md#when-claude-code-updates)
 
@@ -49,7 +57,7 @@ Open **Usage** to see the most recent provider readings. On paired Macs, **All M
 
 | Provider | Today | Remaining quota |
 | --- | --- | --- |
-| Claude Code | Responses and tokens by model | Use automatic refresh or run `/usage` for five-hour, weekly and available model-specific limits. |
+| Claude Code | Responses and tokens by model | Read Claude Desktop limits, use Claude Code refresh or run `/usage` for available windows. |
 | Codex | Token reports and tokens by model | The Codex app server supplies rate-limit windows and reset times. |
 | Antigravity | Conversations modified today | The CLI supplies Gemini group quotas. It does not supply per-model token totals here. |
 
@@ -92,18 +100,18 @@ Requires macOS 14 or later. Choose the download or source build, then set up the
 
 ### Apple silicon download
 
-1. Download the [Mac ZIP](https://github.com/damian-wolfgram/AgentLineage/releases/download/v0.7.1/AgentLineage-0.7.1-macOS-arm64.zip) and expand it in Finder.
+1. Download the [Mac ZIP](https://github.com/damian-wolfgram/AgentLineage/releases/download/v0.7.2/AgentLineage-0.7.2-macOS-arm64.zip) and expand it in Finder.
 2. Move `AgentLineage.app` to the Applications folder in your home directory (`~/Applications`). Create the folder if needed.
 3. Open the app. Look for the connected dots, job count and system readings in the menu bar.
 
-The app is ad hoc signed and has not been notarized by Apple. If macOS blocks it, build from source below. The [release](https://github.com/damian-wolfgram/AgentLineage/releases/tag/v0.7.1) includes a SHA-256 checksum. Download [SHA256SUMS.txt](https://github.com/damian-wolfgram/AgentLineage/releases/download/v0.7.1/SHA256SUMS.txt) alongside the ZIP and run `shasum -a 256 -c SHA256SUMS.txt` in that folder.
+The app is ad hoc signed and has not been notarized by Apple. If macOS blocks it, build from source below. The [release](https://github.com/damian-wolfgram/AgentLineage/releases/tag/v0.7.2) includes a SHA-256 checksum. Download [SHA256SUMS.txt](https://github.com/damian-wolfgram/AgentLineage/releases/download/v0.7.2/SHA256SUMS.txt) alongside the ZIP and run `shasum -a 256 -c SHA256SUMS.txt` in that folder.
 
 ### Build from source
 
 Use a recent Swift toolchain and the macOS SDK. The build targets the architecture of your Mac. Run these commands from a local folder outside cloud storage.
 
 ```sh
-git clone --branch v0.7.1 --depth 1 https://github.com/damian-wolfgram/AgentLineage.git
+git clone --branch v0.7.2 --depth 1 https://github.com/damian-wolfgram/AgentLineage.git
 cd AgentLineage
 ./test.sh
 ./build.sh

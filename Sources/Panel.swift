@@ -39,6 +39,15 @@ final class Feed: ObservableObject {
       }
     }
   }
+  @Published var desktopRefresh = DesktopAccess.enabled {
+    didSet {
+      UserDefaults.standard.set(desktopRefresh, forKey: "desktopQuotaRefresh")
+      if desktopRefresh { DesktopAccess.requestPermission() }
+      lastDesktopCheck = 0
+    }
+  }
+  var lastDesktopCheck = 0.0
+  @Published var desktopStatus = ""
   var ownsClaude: Bool {
     guard let pair, !pair.peers.isEmpty else { return true }
     return pair.peers.contains { $0.alias != nil }
@@ -56,10 +65,14 @@ final class Feed: ObservableObject {
     if force || pendingOpen { refreshUsage(force: force) }
   }
   var claudeStatus: String {
+    if ownsClaude && desktopRefresh { return desktopStatus }
     if !autoClaude { return "Manual · Run /usage in Claude Code to refresh." }
     if !ownsClaude {
-      return paused || remote.allSatisfy { $0.health == nil }
-        ? "Waiting for paired Mac" : "Auto · Shared by paired Mac"
+      if paused || remote.allSatisfy({ $0.health == nil }) { return "Waiting for paired Mac" }
+      if remote.contains(where: { $0.health != nil && $0.claudeCacheOnly == true }) {
+        return "Cache only · Automatic checks paused on paired Mac"
+      }
+      return "Auto · Shared by paired Mac"
     }
     if verifying { return "Verifying Claude Code compatibility…" }
     let name = checks.version.map { "Claude Code " + $0 } ?? "Claude Code"
@@ -68,7 +81,8 @@ final class Feed: ObservableObject {
       return checks.version == nil
         ? "Paused · Check Claude Code installation and compatibility"
         : name + " · Incompatible command or report"
-    case .unsafe: return name + " · Stopped · Zero usage unverified"
+    case .unsafe:
+      return name + " · Cache only · Zero usage unverified. Run /usage in Claude Code for a fresh reading."
     case .unavailable:
       return "Unavailable · Retrying after "
         + Date(timeIntervalSince1970: checks.retryAfter).formatted(date: .omitted, time: .shortened)

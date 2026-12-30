@@ -115,6 +115,7 @@ struct Snapshot: Codable {
   var appUpdate: MacUpdate?
   var installIntent: Double?
   var claudeRequest: Double?
+  var claudeCacheOnly: Bool?
   var usage: UsageReport?
   let version: Int, source: String, time: Double, cpu: Int?, pressure: String, samples: [Int],
     jobs: [SharedJob]

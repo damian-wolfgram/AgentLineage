@@ -149,7 +149,18 @@ struct Preferences: View {
       }
     case .usage:
       Section {
+        if feed.ownsClaude {
+          Toggle("Read Claude Desktop limits automatically", isOn: $feed.desktopRefresh)
+          Text("Requires Accessibility. Keep Claude Desktop open in the background on the same account. The usage panel briefly opens every five minutes.").font(.caption).foregroundStyle(.secondary)
+          if feed.desktopRefresh {
+            Button("Check Desktop now") {
+              feed.lastDesktopCheck = 0
+              feed.refreshUsage()
+            }.disabled(feed.reading)
+          }
+        }
         Toggle("Automatically refresh Claude quota", isOn: $feed.autoClaude)
+          .disabled(feed.desktopRefresh)
         Text(feed.claudeStatus).font(.callout).foregroundStyle(.secondary).fixedSize(
           horizontal: false, vertical: true)
         if feed.ownsClaude, let versions = feed.checks.history, !versions.isEmpty {
@@ -161,7 +172,7 @@ struct Preferences: View {
                 let state = versions[v]
                 Text(
                   state == .verified
-                    ? "Verified" : state == .unavailable ? "Unavailable" : "Incompatible"
+                    ? "Verified" : state == .unavailable ? "Unavailable" : state == .unsafe ? "Cache only" : "Incompatible"
                 )
                 .foregroundStyle(state == .verified ? green : Color.orange)
               }.font(.callout).padding(.top, 5)
