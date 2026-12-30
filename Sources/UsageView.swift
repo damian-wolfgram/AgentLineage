@@ -72,6 +72,10 @@ extension Feed {
       let report = self.reader.read(id, force: force)
       DispatchQueue.main.async { [self] in
         if let desktopResult {
+          // Retry a missed window promptly. Successful checks retain the five-minute cadence.
+          if !desktopResult.hasPrefix("Claude Desktop · Updated") {
+            self.lastDesktopCheck = clock - 270
+          }
           self.desktopStatus = desktopResult
           UserDefaults.standard.set(desktopResult, forKey: "desktopQuotaStatus")
           UserDefaults.standard.set(clock, forKey: "desktopQuotaAttempt")

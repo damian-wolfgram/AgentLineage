@@ -18,6 +18,30 @@ enum DesktopLimits {
     return calendar.nextDate(after: now, matching: components, matchingPolicy: .strict)
   }
 
+  // A dashboard can stay open for hours. Its observation time is the provider's
+  // last update, not the time the monitor happened to read the window.
+  static func age(_ text: String) -> Int? {
+    guard text.hasPrefix("Last updated: ") else { return nil }
+    let age = text.dropFirst("Last updated: ".count)
+    if age == "just now" || age == "less than a minute ago" { return 0 }
+    let parts = age.split(separator: " ")
+    guard parts.count == 3, parts[2] == "ago", let value = Int(parts[0]),
+      (0...1440).contains(value) else { return nil }
+    switch parts[1] {
+    case "minute", "minutes": return value * 60
+    case "second", "seconds": return value
+    case "hour", "hours": return value * 3600
+    default: return nil
+    }
+  }
+
+  static func usageEntry(_ title: String) -> Bool {
+    let parts = title.components(separatedBy: "% · resets ")
+    guard parts.count == 2, parts[0].hasPrefix("Usage "), !parts[1].isEmpty,
+      let percent = Int(parts[0].dropFirst(6)) else { return false }
+    return (0...100).contains(percent)
+  }
+
   static func dashboard(_ items: [(String, String)], config: Data, now: Date) -> DesktopQuota? {
     var resets: [String] = []
     var rows: [(String, String)] = []

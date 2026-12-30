@@ -1,5 +1,11 @@
 # Release notes
 
+## v0.7.3 — Claude quota refresh with Usage closed
+
+- Read the five-hour and weekly limits through the Claude Desktop account menu when the chat has no usage button. Return to chat after the check.
+- Refresh stale dashboard values and recognize “less than a minute ago” timestamps. Retry missed readings after 30 seconds.
+- Read accessible minimized windows without raising them. Share fresh readings with paired Macs without sending model prompts.
+
 ## v0.7.2 — Claude Desktop limits and quota recovery
 
 - Read Claude Desktop plan limits every five minutes using opt-in macOS Accessibility access. Share the resulting values with paired Macs.

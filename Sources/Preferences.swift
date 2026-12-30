@@ -151,7 +151,7 @@ struct Preferences: View {
       Section {
         if feed.ownsClaude {
           Toggle("Read Claude Desktop limits automatically", isOn: $feed.desktopRefresh)
-          Text("Requires Accessibility. Keep Claude Desktop open in the background on the same account. The usage panel briefly opens every five minutes.").font(.caption).foregroundStyle(.secondary)
+          Text("Requires Accessibility. Keep Claude Desktop open on the same account. Every five minutes, AgentLineage reads the Usage dashboard or briefly opens it while Claude is in the background.").font(.caption).foregroundStyle(.secondary)
           if feed.desktopRefresh {
             Button("Check Desktop now") {
               feed.lastDesktopCheck = 0

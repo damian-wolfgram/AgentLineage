@@ -51,13 +51,23 @@ enum DesktopAccess {
     return ""
   }
 
-  private static func dashboard(_ window: AXUIElement, config: Data) -> DesktopQuota? {
-    let nodes = elements(window, roles: ["AXLevelIndicator", "AXProgressIndicator", "AXStaticText"])
+  private struct Dashboard {
+    let reading: DesktopQuota?
+    let age: Int?
+    let refresh: AXUIElement?
+  }
+  private static func dashboard(_ window: AXUIElement, config: Data) -> Dashboard? {
+    let nodes = elements(window, roles: ["AXLevelIndicator", "AXProgressIndicator", "AXStaticText", "AXButton"])
+    var age: Int?
+    var buttons: [AXUIElement] = []
     var items: [(String, String)] = []
     for node in nodes {
       let role = text(node, kAXRoleAttribute)
-      if role == "AXStaticText" {
+      if role == "AXButton" {
+        if label(node) == "Refresh" { buttons.append(node) }
+      } else if role == "AXStaticText" {
         let line = text(node, kAXValueAttribute)
+        if let seconds = DesktopLimits.age(line) { age = seconds }
         if line.hasPrefix("Resets ") { items.append(("reset", line)) }
         if line.hasPrefix("Fable "), let start = line.range(of: "Resets ") {
           items.append(("reset", String(line[start.lowerBound...])))
@@ -71,7 +81,12 @@ enum DesktopAccess {
         }
       }
     }
-    return DesktopLimits.dashboard(items, config: config, now: Date())
+    guard items.contains(where: { $0.0 == "Current session" }),
+      items.contains(where: { $0.0 == "This week" }) else { return nil }
+    let reading = age.flatMap {
+      DesktopLimits.dashboard(items, config: config, now: Date().addingTimeInterval(-Double($0)))
+    }
+    return Dashboard(reading: reading, age: age, refresh: buttons.count == 1 ? buttons.first : nil)
   }
 
   private static func limits(_ window: AXUIElement, config: Data) -> DesktopQuota? {
@@ -90,7 +105,7 @@ enum DesktopAccess {
   static func refresh() -> String {
     guard trusted() else { return "Allow Accessibility in System Settings." }
     let apps = NSRunningApplication.runningApplications(withBundleIdentifier: target)
-    guard let app = apps.first, apps.count == 1, !app.isActive, !app.isHidden else {
+    guard let app = apps.first, apps.count == 1, !app.isHidden else {
       return "Waiting for Claude Desktop to be open in the background."
     }
     let source = AXUIElementCreateApplication(app.processIdentifier)
@@ -105,6 +120,8 @@ enum DesktopAccess {
         candidates = [window] + visible.filter { !CFEqual($0, window) }
       }
     }
+    // A minimized window can still expose its web controls. Never raise it.
+    if candidates.isEmpty && windows.count == 1 { candidates = windows }
     guard !candidates.isEmpty else { return "No visible Claude window · AX windows: \(windows.count)" }
     let configPath = home.appendingPathComponent(".claude.json")
     guard let config = try? Data(contentsOf: configPath), let account = DesktopQuota.account(config)
@@ -119,14 +136,67 @@ enum DesktopAccess {
         return "Claude Desktop · Updated " + Date().formatted(date: .omitted, time: .shortened)
       } catch { return "Unable to save Claude Desktop quota." }
     }
+    func readDashboard(_ window: AXUIElement, _ report: Dashboard) -> String {
+      if let age = report.age, age < 60, let reading = report.reading { return save(reading) }
+      guard let refresh = report.refresh, enabled,
+        AXUIElementPerformAction(refresh, kAXPressAction as CFString) == .success
+      else { return "Waiting for Claude’s usage dashboard to refresh." }
+      for _ in 0..<6 {
+        Thread.sleep(forTimeInterval: 0.5)
+        guard enabled else { return "Claude Desktop refresh disabled." }
+        if let next = dashboard(window, config: config), let age = next.age, age < 60,
+          let reading = next.reading { return save(reading) }
+      }
+      return "Waiting for a fresh Claude Desktop reading."
+    }
+
+    func accountUsage(_ window: AXUIElement) -> String {
+      func idle() -> Bool { enabled && !app.isActive && !app.isHidden }
+      func entries() -> [AXUIElement] {
+        elements(window, roles: ["AXMenuItem", "AXButton", "AXGroup"]).filter {
+          DesktopLimits.usageEntry(label($0))
+        }
+      }
+      let accounts = elements(window, roles: ["AXPopUpButton"]).filter {
+        label($0).hasSuffix(" Max") || label($0).hasSuffix(" Pro")
+      }
+      guard accounts.count == 1, let account = accounts.first, entries().isEmpty,
+        idle(), AXUIElementPerformAction(account, kAXPressAction as CFString) == .success
+      else { return "Waiting for Claude’s account menu." }
+      Thread.sleep(forTimeInterval: 0.35)
+      let choices = entries()
+      guard idle() else { return "Waiting for Claude Desktop to be idle." }
+      guard choices.count == 1, let choice = choices.first,
+        AXUIElementPerformAction(choice, kAXPressAction as CFString) == .success
+      else {
+        if idle() { _ = AXUIElementPerformAction(account, kAXPressAction as CFString) }
+        return "Claude’s Usage menu unavailable · matches: \(choices.count)"
+      }
+      for _ in 0..<5 {
+        Thread.sleep(forTimeInterval: 0.35)
+        guard idle() else { return "Waiting for Claude Desktop to be idle." }
+        guard let report = dashboard(window, config: config) else { continue }
+        let result = readDashboard(window, report)
+        if idle() {
+          let close = elements(window, roles: ["AXButton"]).filter { label($0) == "Close" }
+          if close.count == 1, let button = close.first, idle() {
+            _ = AXUIElementPerformAction(button, kAXPressAction as CFString)
+          }
+        }
+        return result
+      }
+      return "Waiting for Claude’s Usage dashboard."
+    }
+
     var match: (AXUIElement, AXUIElement)?
     for candidate in candidates.prefix(4) {
       let buttons = elements(candidate, roles: ["AXPopUpButton", "AXButton"]).filter {
         label($0).hasPrefix("View usage limits")
       }
-      if buttons.isEmpty, let report = dashboard(candidate, config: config) {
-        return save(report)
+      if let report = dashboard(candidate, config: config) {
+        return readDashboard(candidate, report)
       }
+      if app.isActive { return "Waiting for Claude’s Usage dashboard or a background window." }
       if buttons.count > 1 { return "Multiple Claude usage controls." }
       if let button = buttons.first {
         match = (candidate, button)
@@ -134,7 +204,10 @@ enum DesktopAccess {
       }
     }
     guard let (window, button) = match else {
-      return "Usage control unavailable · \(candidates.count) visible Claude windows"
+      guard candidates.count == 1, let window = candidates.first else {
+        return "Waiting for a single Claude window."
+      }
+      return accountUsage(window)
     }
     guard elements(window, roles: ["AXLevelIndicator", "AXProgressIndicator"]).allSatisfy({
       label($0) != "5-hour limit"

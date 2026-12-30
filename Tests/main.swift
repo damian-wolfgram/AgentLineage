@@ -712,3 +712,16 @@ do {
   precondition(report?.limits.map(\.left) == [93, 70, 100])
   print("PASS · Desktop dashboard session and weekly limits")
 }
+
+do {
+  precondition(DesktopLimits.age("Last updated: just now") == 0)
+  precondition(DesktopLimits.age("Last updated: less than a minute ago") == 0)
+  precondition(DesktopLimits.usageEntry("Usage 57% · resets 12:50 AM"))
+  precondition(!DesktopLimits.usageEntry("Usage 101% · resets 12:50 AM"))
+  precondition(!DesktopLimits.usageEntry("Usage settings"))
+  precondition(DesktopLimits.age("Last updated: 13 minutes ago") == 780)
+  precondition(DesktopLimits.age("Last updated: 1 minute ago") == 60)
+  precondition(DesktopLimits.age("Last updated: yesterday") == nil)
+  precondition(DesktopLimits.age("Last updated: -1 minutes ago") == nil)
+  print("PASS · Claude dashboard freshness and invalid timestamp handling")
+}
