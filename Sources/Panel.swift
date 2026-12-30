@@ -256,7 +256,13 @@ struct Job: View {
     ).padding(.leading, run.parentID == nil ? 0 : 18).onHover { hover = $0 }
   }
 }
+let backgroundHelp = "Counts headless jobs and supported subagents. Open chats alone do not count."
+func backgroundCount(_ count: Int) -> String {
+  "\(count) background " + (count == 1 ? "agent" : "agents")
+}
+
 struct Panel: View {
+  @ObservedObject var updater = Updates.shared
   @ObservedObject var feed: Feed
   @LocalState var history = false
   @LocalState var selected: String? = nil
@@ -427,8 +433,9 @@ struct Panel: View {
         HStack {
           Text("AgentLineage").font(.system(size: 17, weight: .bold))
           Spacer()
-          Text("\(feed.live.count) live · " + onlineSummary).foregroundStyle(.secondary).font(
-            .callout)
+          Text(backgroundCount(feed.live.count) + " · " + onlineSummary)
+            .foregroundStyle(.secondary).font(.callout).help(backgroundHelp)
+            .lineLimit(1).minimumScaleFactor(0.9)
         }
         Button {
           feed.refresh()
@@ -437,6 +444,24 @@ struct Panel: View {
           Image(systemName: "arrow.clockwise")
         }.help("Refresh")
       }.buttonStyle(.borderless).padding(15)
+      if let release = updater.offer {
+        HStack(spacing: 9) {
+          Image(systemName: "arrow.up.circle.fill").foregroundStyle(Color.blue).font(.title3)
+          VStack(alignment: .leading, spacing: 2) {
+            Text("Update available · v" + release.version).font(.headline)
+            Text(
+              updater.busy || updater.manual || updater.automatic
+                ? updater.status : "Only the menu app will restart."
+            )
+            .font(.caption).foregroundStyle(.secondary).lineLimit(2)
+          }
+          Spacer()
+          Button("Install now") { updater.installNow() }.buttonStyle(.borderedProminent)
+            .disabled(updater.busy || updater.manual)
+            .help("Install on this Mac without waiting for the paired delay")
+        }.padding(10).background(Color.blue.opacity(0.09), in: RoundedRectangle(cornerRadius: 10))
+          .padding(.horizontal, 15).padding(.bottom, 10)
+      }
       Pages(page: $page)
       Divider()
       if page == .usage {

@@ -59,7 +59,81 @@ struct Release: Codable, Equatable {
   }
 }
 
+enum UpdatePolicy {
+  static func checks(explicit: Bool?, returning: Bool) -> Bool {
+    explicit ?? !returning
+  }
+  static func initialize(_ d: UserDefaults) {
+    let explicit = d.object(forKey: "checkReleases") as? Bool
+    let prefs = Bundle.main.bundleIdentifier.flatMap { d.persistentDomain(forName: $0) } ?? [:]
+    let returning =
+      prefs.keys.contains { !$0.hasPrefix("NS") && !$0.hasPrefix("Apple") }
+      || fm.fileExists(atPath: directory.path)
+    if explicit == nil {
+      d.set(checks(explicit: explicit, returning: returning), forKey: "checkReleases")
+    }
+  }
+  static func announce(build: Int, notified: Int, enabled: Bool, blocked: Bool) -> Bool {
+    enabled && !blocked && build > notified
+  }
+  static func redirect(from: URL, installed: URL, current: Int, target: Int, managed: Bool) -> Bool
+  {
+    from.standardizedFileURL != installed.standardizedFileURL && current > 0
+      && (target > current || (managed && target == current))
+  }
+  // Only completed updates and local deployment backups are eligible.
+  static func archive(_ dir: URL, deployments: Bool) throws {
+    let name = dir.lastPathComponent
+    guard
+      deployments
+        ? name.hasPrefix("before-")
+        : (UUID(uuidString: name) != nil
+          && fm.fileExists(atPath: dir.appendingPathComponent("commit").path))
+    else { return }
+    let bundle = dir.appendingPathComponent("AgentLineage.app")
+    let dest = dir.appendingPathComponent("AgentLineage.backup")
+    guard !fm.fileExists(atPath: dest.path),
+      (try? dir.resourceValues(forKeys: [.isDirectoryKey]).isDirectory) == true,
+      fm.fileExists(atPath: bundle.path),
+      dir.resolvingSymlinksInPath().path == dir.standardizedFileURL.path,
+      bundle.resolvingSymlinksInPath().path == bundle.standardizedFileURL.path,
+      let info = NSDictionary(contentsOf: bundle.appendingPathComponent("Contents/Info.plist")),
+      info["CFBundleIdentifier"] as? String == Bundle.main.bundleIdentifier,
+      info["CFBundleExecutable"] as? String == "AgentLineage"
+    else { return }
+    try fm.moveItem(at: bundle, to: dest)
+  }
+}
+
 enum UpdateKit {
+  static var installed: URL { home.appendingPathComponent("Applications/AgentLineage.app") }
+  static func retireBackups() {
+    #if !UPDATE_LAB
+      guard app.standardizedFileURL.path == installed.path else { return }
+    #endif
+    for base in [root, root.deletingLastPathComponent().appendingPathComponent("Backups")] {
+      guard let folders = try? fm.contentsOfDirectory(at: base, includingPropertiesForKeys: nil)
+      else { continue }
+      for dir in folders {
+        try? UpdatePolicy.archive(dir, deployments: base.lastPathComponent == "Backups")
+      }
+    }
+  }
+  static func preferredInstall() -> URL? {
+    guard app.standardizedFileURL.path != installed.path,
+      let info = NSDictionary(contentsOf: installed.appendingPathComponent("Contents/Info.plist")),
+      let version = info["CFBundleShortVersionString"] as? String,
+      let number = info["CFBundleVersion"] as? String, let target = Int(number)
+    else { return nil }
+    let managed = app.path.hasPrefix(root.deletingLastPathComponent().path + "/")
+    guard
+      UpdatePolicy.redirect(
+        from: app, installed: installed, current: build, target: target, managed: managed),
+      (try? check(installed, version: version, build: target)) != nil
+    else { return nil }
+    return installed
+  }
+
   static let app = Bundle.main.bundleURL
   static let version =
     Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? ""
@@ -242,8 +316,9 @@ extension MacUpdate {
     if let after = installAfter {
       fields.append("install after " + time(after))
     } else if phase != .checking && phase != .installing && phase != .pending {
-      fields.append(nextCheck.map { (phase == .retry ? "retry " : "next check ") + time($0) }
-        ?? "auto-checks off")
+      fields.append(
+        nextCheck.map { (phase == .retry ? "retry " : "next check ") + time($0) }
+          ?? "auto-checks off")
     }
     return fields.joined(separator: " · ")
   }

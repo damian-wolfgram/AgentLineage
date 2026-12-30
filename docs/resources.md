@@ -12,7 +12,7 @@ Open **Macs → Resources** under a Mac. Temperatures remain visible when collap
 
 ## Sharing top apps
 
-Install v0.7.0 on both Macs and [pair them over Tailscale](fleet.md). To share these rankings, enable **Settings → Sharing → Share top app names and resource usage** on each sending Mac. This is off by default. All configured peers receive names and measurements when enabled. Resource samples exclude command lines, paths and document titles. Names may reveal what you are working on. A disconnected peer can retain its last cached snapshot.
+Install v0.7.1 on both Macs and [pair them over Tailscale](fleet.md). To share these rankings, enable **Settings → Sharing → Share top app names and resource usage** on each sending Mac. This is off by default. All configured peers receive names and measurements when enabled. Resource samples exclude command lines, paths and document titles. Names may reveal what you are working on. A disconnected peer can retain its last cached snapshot.
 
 <img src="sharing.png" alt="Sharing preferences for paired Macs" width="680">
 

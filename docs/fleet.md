@@ -1,6 +1,6 @@
 # Monitor paired Macs
 
-[Install AgentLineage v0.7.0](../README.md#install) under `~/Applications` on both Macs. Leave both menu apps running. Each Mac scans its own jobs. A single SSH connection over Tailscale exchanges both snapshots about every five seconds. Pairing is optional. [Configure automatic updates on both Macs](updates.md#on-paired-macs). There is no AgentLineage listener or cloud account.
+[Install AgentLineage v0.7.1](../README.md#install) under `~/Applications` on both Macs. Leave both menu apps running. Each Mac scans its own jobs. Failed connections retry after 5, 10, 20, 40, 80, 160 and then 300 seconds per peer. A successful exchange resets the delay. A single SSH connection over Tailscale exchanges both snapshots about every five seconds. Pairing is optional. [Configure automatic updates on both Macs](updates.md#on-paired-macs). There is no AgentLineage listener or cloud account.
 
 ## Pair two Macs
 
@@ -38,7 +38,7 @@ Host studio
 
 ## Computer names
 
-With v0.7.0 installed, change the computer name in **System Settings → General → About → Name**. The local menu reads the name on its regular refresh. Online peers receive it in the next snapshot over SSH, normally within ten seconds. Update both Macs for two-way name changes. A rename leaves pairing IDs, Tailscale addresses, SSH aliases and job history intact.
+With v0.7.1 installed, change the computer name in **System Settings → General → About → Name**. The local menu reads the name on its regular refresh. Online peers receive it in the next snapshot over SSH, normally within ten seconds. Update both Macs for two-way name changes. A rename leaves pairing IDs, Tailscale addresses, SSH aliases and job history intact.
 
 The name can contain personal information. Set `"followComputerName": false` inside the `local` object in pairing.json and restart that menu app to keep its configured label and omit its computer name from outgoing snapshots. Set the same option on an individual peer entry to pin its display label on this Mac. The configured `name` is still required as a fallback for missing names and older peers. Offline peers can show the last received name.
 

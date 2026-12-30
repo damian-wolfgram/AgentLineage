@@ -9,7 +9,7 @@
 3. Open **Usage**. Allow the first scan to finish. To see another machine’s usage, [pair both Macs](fleet.md) and leave both apps running.
 4. Expand each provider for daily activity and additional limits. The summary prioritizes the lowest remaining percentage among fresh readings.
 
-On paired Macs, choose **Usage → All Macs** for the combined view. The selector also filters Agents and Macs. Choose one Mac to inspect its own records and quota sources. Click refresh on Usage to query the local providers again. Peers publish on their own schedule.
+On paired Macs, choose **Usage → All Macs** for the combined view. The selector also filters Background Agents and Macs. Choose one Mac to inspect its own records and quota sources. Click refresh on Usage to query the local providers again. Peers publish on their own schedule.
 
 <img src="usage.png" width="390" alt="Remaining quota, reset times and activity disclosures">
 
@@ -46,7 +46,7 @@ On the checking Mac, AgentLineage watches for a replaced executable while automa
 
 Expand **Settings → Usage → Claude Code compatibility** on the checking Mac to see the latest result for each detected version. A safety stop pauses automatic checks for the affected version. Allow macOS notifications for AgentLineage to receive pause alerts. A different version is checked automatically, even after a pause. Temporary failures retry with increasing delays.
 
-For example, after a successful update, **Usage** shows the current version followed by **Verified · 0 tokens · Every 5 min**. Older versions stay in the compatibility list. Returning to a previously blocked version keeps its automatic checks paused. The receiver only displays shared readings and does not need to verify its own installation.
+For example, after a successful update, **Settings → Usage** shows the current version followed by **Verified · 0 tokens · Every 5 min**. Older versions stay in the compatibility list. Returning to a previously blocked version keeps its automatic checks paused. The receiver only displays shared readings and does not need to verify its own installation.
 
 ### Verify the result
 
@@ -68,7 +68,7 @@ Validation happens after the command returns. It checks Claude’s reported usag
 
 ## Check each provider
 
-- **Claude Code** — For manual verification, run `/usage` inside a signed-in interactive session. Return to AgentLineage and click refresh. The app reads Claude’s local cache. If Claude says 90% used, the bar should show 10% remaining.
+- **Claude Code** — For manual verification on the Mac that initiates SSH, run `/usage` inside a signed-in interactive session. Return to AgentLineage and click refresh. The app reads Claude’s local cache. If Claude says 90% used, the bar should show 10% remaining.
 - **Codex** — Compare the same quota window and reset time in Codex. The app reads `account/rateLimits/read` from the local Codex app server. A single weekly window can cover several models.
 - **Antigravity** — Run `agy usage --json` in Terminal and compare the remaining percentage and reset timestamp for each model group. If the CLI is missing on one Mac, select **All Macs** to include a paired Mac that has it.
 

@@ -1,5 +1,13 @@
 # Release notes
 
+## v0.7.1 — Launch recovery and update alerts
+
+- Background Agents counts headless jobs and supported subagents. Hover over the count for details.
+- SSH retries double from five seconds to five minutes per peer and reset after a successful exchange.
+- Prefer the newer verified copy in `~/Applications` when opening a stale copy of v0.7.1 or later. Completed update backups use the `.backup` extension to keep them out of the app picker.
+- A blue menu bar arrow and an **Install now** banner appear for available updates. Optional notifications announce a verified release once per build on each Mac.
+- Fresh installations check for updates automatically. Installation and notifications remain opt-in. Existing preferences are preserved.
+
 ## v0.7.0 — A simpler menu bar
 
 Switch between **Agents**, **Macs** and **Usage**. Open the separate Settings window from the footer or press ⌘, while the panel is open.

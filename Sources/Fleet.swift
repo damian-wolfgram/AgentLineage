@@ -215,6 +215,16 @@ struct Channel {
     try s.save(device)
   }
 }
+struct SSHBackoff {
+  private var delay = 5
+  mutating func next(connected: Bool) -> Int {
+    if connected { delay = 5 }
+    let result = delay
+    delay = min(300, delay * 2)
+    return result
+  }
+}
+
 extension Pairing {
   func respond(_ id: String) throws {
     guard let peer = peers.first(where: { $0.id == id }),
@@ -226,7 +236,7 @@ extension Pairing {
       try io.send(local)
     }
   }
-  func connect(_ peer: Device, _ alias: String) throws {
+  func connect(_ peer: Device, _ alias: String, connected: inout Bool) throws {
     let task = Process()
     let request = Pipe()
     let reply = Pipe()
@@ -253,6 +263,7 @@ extension Pairing {
     while enabled && task.isRunning {
       try io.send(local)
       try io.receive(peer, self)
+      connected = true
       Thread.sleep(forTimeInterval: 5)
     }
   }
@@ -260,11 +271,20 @@ extension Pairing {
     for peer in peers {
       guard let alias = peer.alias else { continue }
       DispatchQueue(label: "fleet." + peer.id, qos: .utility).async {
+        var retry = SSHBackoff()
         while true {
-          if enabled && Snapshot.read(local)?.fresh(Date().timeIntervalSince1970) == true {
-            try? connect(peer, alias)
+          guard enabled, Snapshot.read(local)?.fresh(Date().timeIntervalSince1970) == true else {
+            retry = SSHBackoff()
+            Thread.sleep(forTimeInterval: 5)
+            continue
           }
-          Thread.sleep(forTimeInterval: 5)
+          var connected = false
+          try? connect(peer, alias, connected: &connected)
+          let wait = retry.next(connected: connected)
+          for _ in 0..<(wait / 5) {
+            Thread.sleep(forTimeInterval: 5)
+            if !enabled { break }
+          }
         }
       }
     }

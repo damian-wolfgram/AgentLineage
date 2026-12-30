@@ -12,7 +12,7 @@ struct Machine: Identifiable {
   var id: String { device.id }
   var count: Int { jobs.filter { $0.live }.count }
   var detail: String {
-    device.name + " · " + (health.map { String(count) + " live · " + $0.summary } ?? "Offline")
+    device.name + " · " + (health.map { backgroundCount(count) + " · " + $0.summary } ?? "Offline")
   }
 }
 

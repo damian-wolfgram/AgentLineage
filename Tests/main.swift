@@ -553,3 +553,31 @@ do {
   precondition(load.fraction(memory: true, capacity: 100) == 1)
   print("PASS · quota priority, stale readings, ties, app percentage and RAM scales")
 }
+
+do {
+  let installed = URL(fileURLWithPath: "/Users/test/Applications/AgentLineage.app")
+  let other = URL(fileURLWithPath: "/tmp/AgentLineage.app")
+  precondition(UpdatePolicy.checks(explicit: nil, returning: false))
+  precondition(!UpdatePolicy.checks(explicit: nil, returning: true))
+  precondition(!UpdatePolicy.checks(explicit: false, returning: false))
+  precondition(UpdatePolicy.checks(explicit: true, returning: true))
+  precondition(UpdatePolicy.redirect(from: other, installed: installed, current: 16, target: 17, managed: false))
+  precondition(UpdatePolicy.redirect(from: other, installed: installed, current: 17, target: 17, managed: true))
+  precondition(!UpdatePolicy.redirect(from: other, installed: installed, current: 17, target: 16, managed: true))
+  precondition(!UpdatePolicy.redirect(from: installed, installed: installed, current: 17, target: 17, managed: true))
+  precondition(UpdatePolicy.announce(build: 18, notified: 17, enabled: true, blocked: false))
+  precondition(!UpdatePolicy.announce(build: 18, notified: 18, enabled: true, blocked: false))
+  precondition(!UpdatePolicy.announce(build: 18, notified: 17, enabled: false, blocked: false))
+  precondition(!UpdatePolicy.announce(build: 18, notified: 17, enabled: true, blocked: true))
+  print("PASS · launch selection, fresh installs, opt-outs, notification deduplication and blocked builds")
+}
+
+do {
+  var retry = SSHBackoff()
+  for delay in [5, 10, 20, 40, 80, 160, 300, 300] {
+    precondition(retry.next(connected: false) == delay)
+  }
+  precondition(retry.next(connected: true) == 5)
+  precondition(retry.next(connected: false) == 10)
+  print("PASS · SSH retry growth, cap and reset")
+}

@@ -25,6 +25,21 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
         systemSymbolName: "point.3.connected.trianglepath.dotted",
         accessibilityDescription: "AgentLineage")
       ?? NSImage(systemSymbolName: "flowchart", accessibilityDescription: "AgentLineage")
+    let normalIcon = button.image
+    let updateIcon = NSImage(size: NSSize(width: 23, height: 19), flipped: false) { rect in
+      NSColor.systemBlue.setFill()
+      NSBezierPath(ovalIn: NSRect(x: 2, y: 0.5, width: 18, height: 18)).fill()
+      let arrow = NSBezierPath()
+      arrow.move(to: NSPoint(x: 11, y: 4.5))
+      arrow.line(to: NSPoint(x: 11, y: 14))
+      arrow.move(to: NSPoint(x: 7, y: 10))
+      arrow.line(to: NSPoint(x: 11, y: 14))
+      arrow.line(to: NSPoint(x: 15, y: 10))
+      arrow.lineWidth = 2
+      NSColor.white.setStroke()
+      arrow.stroke()
+      return true
+    }
     button.target = self
     button.action = #selector(toggle)
     button.title = " …"
@@ -47,16 +62,22 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
       let visible =
         " " + countLabel + (feed.showHealth ? "  CPU " + h.percent + "  MEM " + memory : "")
       if button?.title != visible { button?.title = visible }
+      let version = Updates.shared.offer?.version
+      let icon = version == nil ? normalIcon : updateIcon
+      if button?.image !== icon { button?.image = icon }
+      let hint = version.map { " · Update available: v" + $0 } ?? ""
       let details =
-        (count < 0 ? "AgentLineage unavailable" : "AgentLineage · " + countLabel + " live jobs")
+        (count < 0 ? "AgentLineage unavailable" : "AgentLineage · " + backgroundCount(count))
         + " · " + h.summary
       button?.toolTip =
-        feed.pair == nil ? details : feed.machines.map { $0.detail }.joined(separator: "\n")
-      button?.setAccessibilityLabel(details)
+        (feed.pair == nil ? details : feed.machines.map { $0.detail }.joined(separator: "\n"))
+        + hint + "\n" + backgroundHelp
+      button?.setAccessibilityLabel(details + hint + ". " + backgroundHelp)
     }
     Updates.trial { [self] in startMonitoring() }
   }
   func startMonitoring() {
+    UpdateKit.retireBackups()
     #if UPDATE_LAB
       let root = UpdateKit.root
       try? Data(UpdateKit.version.utf8).write(
@@ -157,7 +178,8 @@ if CommandLine.arguments.contains("--fleet") {
     let live = s.rows(d, at: now).filter { $0.live }
     print(
       d.id, s.fresh(now) ? "Online" : "Offline", "age", Int(now - s.time), "live", live.count,
-      "history", s.jobs.filter { $0.end != nil }.count, s.health.summary, "·", d.displaying(s.computerName).name)
+      "history", s.jobs.filter { $0.end != nil }.count, s.health.summary, "·",
+      d.displaying(s.computerName).name)
     for r in live {
       print(
         r.pid, r.engine.rawValue, String(r.group.prefix(8)),
@@ -213,6 +235,20 @@ if CommandLine.arguments.contains("--status") {
   }
   exit(0)
 }
+#if !UPDATE_LAB
+  // CLI, exchange and trial handoffs must never be redirected.
+  if !CommandLine.arguments.contains("--update-trial"),
+    let destination = UpdateKit.preferredInstall()
+  {
+    let running = NSRunningApplication.runningApplications(
+      withBundleIdentifier: Bundle.main.bundleIdentifier ?? "")
+    if running.contains(where: { $0.bundleURL?.standardizedFileURL.path == destination.path }) {
+      exit(0)
+    }
+    if (try? UpdateKit.run("/usr/bin/open", ["-n", "-g", destination.path])) != nil { exit(0) }
+  }
+#endif
+UpdatePolicy.initialize(UserDefaults.standard)
 let app = NSApplication.shared
 app.setActivationPolicy(.accessory)
 let delegate = AppDelegate()

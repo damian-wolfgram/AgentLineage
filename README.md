@@ -2,30 +2,30 @@
 
 **Track Claude Code, Codex and Antigravity from the macOS menu bar.** See which conversation started each job, how much quota remains and when it resets. Use one Mac or pair several over Tailscale.
 
-[Download v0.7.0 for Apple silicon](https://github.com/damian-wolfgram/AgentLineage/releases/download/v0.7.0/AgentLineage-0.7.0-macOS-arm64.zip) · [Install](#install) · [Build from source](#build-from-source) · [Release notes](https://github.com/damian-wolfgram/AgentLineage/releases/tag/v0.7.0)
+[Download v0.7.1 for Apple silicon](https://github.com/damian-wolfgram/AgentLineage/releases/download/v0.7.1/AgentLineage-0.7.1-macOS-arm64.zip) · [Install](#install) · [Build from source](#build-from-source) · [Release notes](https://github.com/damian-wolfgram/AgentLineage/releases/tag/v0.7.1)
 
-## What’s new in v0.7.0
+## What’s new in v0.7.1
 
-Three tabs keep live activity, Mac capacity and subscription limits within reach. Open **Settings** from the footer or press **⌘,** with the panel open. The new window groups preferences under General, Notifications, Sharing, Usage, Integrations and Updates.
+The **Background Agents** count includes headless jobs and supported subagents. Hover over it for details. Paired Macs now wait longer between failed SSH connections, up to five minutes. A successful exchange restores the normal schedule. Open **Settings** from the footer or press **⌘,** with the panel open. The window groups preferences under General, Notifications, Sharing, Usage, Integrations and Updates.
 
-| Agents | Macs | Usage |
+| Background Agents | Macs | Usage |
 | --- | --- | --- |
 | [![Live jobs grouped by conversation and Mac](docs/agents.png)](docs/agents.png) | [![Two Macs with CPU, GPU, memory pressure, temperatures and update timing](docs/macs.png)](docs/macs.png) | [![Remaining quota and resets across three providers](docs/usage.png)](docs/usage.png) |
 | Trace a job to its parent. Open **Filter** to search or narrow the list by provider, project or conversation. [Set up providers](docs/setup.md). | Compare machines, then expand **Resources** for [graphs and top apps](docs/resources.md) or the version row for [update details](docs/updates.md#read-update-status-in-macs). | See the lowest fresh remaining percentage per provider. Expand a provider for other limits and [daily activity](docs/usage.md). |
 
 ### Settings window
 
-[![AgentLineage Settings with the General pane selected](docs/settings.png)](docs/settings.png)
+[![AgentLineage Settings with the Updates pane selected](docs/settings.png)](docs/settings.png)
 
 *Screenshots use sample data. Select an image to view it at full size.*
 
-[Paired Macs](docs/fleet.md#computer-names) now pick up macOS computer name changes automatically. Update both Macs to see changes in both directions. App names and resource rankings stay local unless you enable **Settings → Sharing → Share top app names and resource usage** on the sending Mac.
+[Paired Macs](docs/fleet.md#computer-names) pick up macOS computer name changes automatically. Update both Macs to see changes in both directions. App names and resource rankings stay local unless you enable **Settings → Sharing → Share top app names and resource usage** on the sending Mac.
 
 ## Automatic updates and rollback
 
-**Coming from v0.4.2 or earlier?** [Install v0.7.0 manually](#install) once on each Mac. Running agents continue independently while you replace the menu app.
+**Coming from v0.4.2 or earlier?** [Install v0.7.1 manually](#install) once on each Mac. Running agents continue independently while you replace the menu app.
 
-In **Settings → Updates**, turn on **Automatically check for updates** to check GitHub every six hours. Enable **Automatically install updates** to apply signed releases in the background. Both switches start off. You can also choose **Check for Updates Now**.
+In **Settings → Updates**, turn on **Automatically check for updates** to check GitHub every six hours. Enable **Automatically install updates** to apply signed releases in the background. New installs check automatically. Installation and release notifications are optional. A blue arrow in the menu bar and an **Install now** banner indicate an available update. You can also choose **Check for Updates Now**.
 
 Paired Macs coordinate installation when connected. The receiving Mac waits 15 minutes after discovering a release. If the replacement fails its startup check, the previous monitor restores the original app and blocks that build.
 
@@ -92,18 +92,18 @@ Requires macOS 14 or later. Choose the download or source build, then set up the
 
 ### Apple silicon download
 
-1. Download the [Mac ZIP](https://github.com/damian-wolfgram/AgentLineage/releases/download/v0.7.0/AgentLineage-0.7.0-macOS-arm64.zip) and expand it in Finder.
+1. Download the [Mac ZIP](https://github.com/damian-wolfgram/AgentLineage/releases/download/v0.7.1/AgentLineage-0.7.1-macOS-arm64.zip) and expand it in Finder.
 2. Move `AgentLineage.app` to the Applications folder in your home directory (`~/Applications`). Create the folder if needed.
 3. Open the app. Look for the connected dots, job count and system readings in the menu bar.
 
-The app is ad hoc signed and has not been notarized by Apple. If macOS blocks it, build from source below. The [release](https://github.com/damian-wolfgram/AgentLineage/releases/tag/v0.7.0) includes a SHA-256 checksum. Download [SHA256SUMS.txt](https://github.com/damian-wolfgram/AgentLineage/releases/download/v0.7.0/SHA256SUMS.txt) alongside the ZIP and run `shasum -a 256 -c SHA256SUMS.txt` in that folder.
+The app is ad hoc signed and has not been notarized by Apple. If macOS blocks it, build from source below. The [release](https://github.com/damian-wolfgram/AgentLineage/releases/tag/v0.7.1) includes a SHA-256 checksum. Download [SHA256SUMS.txt](https://github.com/damian-wolfgram/AgentLineage/releases/download/v0.7.1/SHA256SUMS.txt) alongside the ZIP and run `shasum -a 256 -c SHA256SUMS.txt` in that folder.
 
 ### Build from source
 
 Use a recent Swift toolchain and the macOS SDK. The build targets the architecture of your Mac. Run these commands from a local folder outside cloud storage.
 
 ```sh
-git clone --branch v0.7.0 --depth 1 https://github.com/damian-wolfgram/AgentLineage.git
+git clone --branch v0.7.1 --depth 1 https://github.com/damian-wolfgram/AgentLineage.git
 cd AgentLineage
 ./test.sh
 ./build.sh
@@ -144,8 +144,8 @@ Check **History** for each label after the command finishes. A job started direc
 
 ## Reading the menu
 
-- **Agents → Live** counts observed jobs and subagents. A parent and child can both appear. Processes can remain live while idle.
-- **Agents → History** covers seven days of local jobs. Completed means exit code zero. Ended means the exit code was unavailable. Antigravity native rows use reported activity and estimated freshness.
+- **Background Agents → Live** counts observed jobs and subagents. A parent and child can both appear. Processes can remain live while idle.
+- **Background Agents → History** covers seven days of local jobs. Completed means exit code zero. Ended means the exit code was unavailable. Antigravity native rows use reported activity and estimated freshness.
 - **Codex ↗** asks your desktop client to open the conversation. Use **Copy thread ID** if the client cannot navigate there.
 - **Reveal report** becomes available when a registered report exists. For example, `~/.local/bin/agentlineage "Review navigation" review.md -- -p < brief.md > review.md` links the output file written by your shell.
 

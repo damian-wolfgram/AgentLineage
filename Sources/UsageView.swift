@@ -2,7 +2,7 @@ import SwiftUI
 import UserNotifications
 
 enum Page: String, CaseIterable {
-  case agents = "Agents"
+  case agents = "Background Agents"
   case macs = "Macs"
   case usage = "Usage"
   var icon: String {
@@ -24,9 +24,11 @@ struct Pages: View {
           Label(p.rawValue, systemImage: p.icon).font(.callout.weight(.medium))
             .foregroundStyle(page == p ? accent : Color.secondary)
             .frame(maxWidth: .infinity).frame(height: 32)
+            .frame(minWidth: p == .agents ? 166 : 0)
             .background(
               page == p ? accent.opacity(0.13) : Color.clear, in: RoundedRectangle(cornerRadius: 9))
-        }.buttonStyle(.plain).accessibilityAddTraits(page == p ? .isSelected : [])
+        }.buttonStyle(.plain).help(p == .agents ? backgroundHelp : p.rawValue)
+          .accessibilityAddTraits(page == p ? .isSelected : [])
       }
     }.padding(4).background(Color.secondary.opacity(0.075), in: RoundedRectangle(cornerRadius: 12))
       .padding(.horizontal, 14).padding(.bottom, 10)

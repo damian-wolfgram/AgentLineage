@@ -1,5 +1,6 @@
 import Darwin
 import SwiftUI
+import UserNotifications
 
 // The old menu process stays alive until the new menu has run its own event loop.
 // No launcher, provider, SSH session or agent PID is ever sent a signal.
@@ -19,8 +20,54 @@ final class Updates: ObservableObject {
   @Published var last = UserDefaults.standard.double(forKey: "lastReleaseCheck")
   @Published var busy = false
   @Published var available: Release?
+  var offer: Release? { blocked ? nil : available }
+  @Published var notify = UserDefaults.standard.bool(forKey: "releaseNotifications") {
+    didSet {
+      defaults.set(notify, forKey: "releaseNotifications")
+      if notify {
+        UNUserNotificationCenter.current().requestAuthorization(options: [.alert]) { allowed, _ in
+          DispatchQueue.main.async {
+            self.permissionHint = allowed ? "" : "Allow notifications in System Settings."
+            if allowed { self.announce() }
+          }
+        }
+      } else {
+        permissionHint = ""
+      }
+    }
+  }
+  @Published var permissionHint = ""
+  func announce() {
+    guard let release = offer,
+      UpdatePolicy.announce(
+        build: release.build, notified: defaults.integer(forKey: "notifiedRelease"),
+        enabled: notify, blocked: blocked)
+    else { return }
+    let content = UNMutableNotificationContent()
+    content.title = "AgentLineage v" + release.version + " available"
+    content.body =
+      automatic
+      ? "Automatic installation is enabled on this Mac."
+      : "Open AgentLineage to install the update."
+    let request = UNNotificationRequest(
+      identifier: "release-\(release.build)", content: content, trigger: nil)
+    UNUserNotificationCenter.current().add(request) { error in
+      DispatchQueue.main.async {
+        if error == nil {
+          self.defaults.set(release.build, forKey: "notifiedRelease")
+        } else {
+          self.permissionHint = "Check notification permissions in System Settings."
+        }
+      }
+    }
+  }
+  func installNow() {
+    guard offer != nil, !busy else { return }
+    manual = true
+    status = "Install pending…"
+  }
   var switching = false
-  var manual = false
+  @Published var manual = false
   private var firstTick = true
   var intent: Double?
   private var lock: Int32 = -1
@@ -37,7 +84,7 @@ final class Updates: ObservableObject {
     #endif
   }
   func check() {
-    guard !busy else { return }
+    guard !busy, !manual else { return }
     busy = true
     available = nil
     intent = nil
@@ -59,6 +106,7 @@ final class Updates: ObservableObject {
           self.defaults.set(release?.build ?? 0, forKey: "pendingBuild")
           self.available = release
           if let r = release {
+            self.announce()
             if self.defaults.integer(forKey: "seenBuild") != r.build {
               self.defaults.set(r.build, forKey: "seenBuild")
               self.defaults.set(self.now, forKey: "seenAt")
@@ -78,7 +126,7 @@ final class Updates: ObservableObject {
     let t = now
     let resume = firstTick && defaults.integer(forKey: "pendingBuild") > UpdateKit.build
     firstTick = false
-    if checks
+    if checks && !manual
       && (resume
         || Release.due(
           t, last: defaults.double(forKey: "releaseAttempt"),
@@ -271,12 +319,14 @@ struct UpdateControls: View {
       }
       Toggle("Automatically check for updates", isOn: $updater.checks)
       Toggle("Automatically install updates", isOn: $updater.automatic).disabled(!updater.checks)
+      Toggle("Notify me when an update is available", isOn: $updater.notify)
+      if !updater.permissionHint.isEmpty { Text(updater.permissionHint).font(.caption) }
       Text("Checks GitHub every six hours. Only the menu app restarts.").font(.caption)
         .foregroundStyle(.secondary)
       HStack {
         Button("Check for Updates Now") { updater.check() }
         if let r = updater.available, !updater.blocked {
-          Button("Install v" + r.version) { updater.manual = true }
+          Button("Install v" + r.version) { updater.installNow() }.disabled(updater.manual)
         }
       }
       if !updater.status.isEmpty { Text(updater.status).font(.callout) }
